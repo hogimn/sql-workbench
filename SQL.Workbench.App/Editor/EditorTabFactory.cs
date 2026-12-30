@@ -25,6 +25,7 @@ internal sealed class EditorTabFactory(
             editorTabs.UniqueTabTitle(connectionProfile?.Name ?? "SQL"),
             workspace.EditorFontSize,
             database);
+        editor.Vim.SetEnabled(workspace.VimModeEnabled);
         editor.SetViewModel(new EditorTabViewModel(actionFactory.Create(editor), database, editor.Sql.Text, editor.Name));
         editorZoom.Bind(editor);
         editor.Sql.TextArea.TextEntered += async (_, args) =>

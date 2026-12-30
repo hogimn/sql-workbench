@@ -25,6 +25,7 @@ internal sealed class EditorTab : IConnectionTab, IQueryExecutionTab
     public TextBlock HeaderLabel { get; } = new() { Background = Brushes.Transparent };
     public TabItem Tab { get; }
     public TextEditor Sql { get; }
+    public VimEditorMode Vim { get; }
     public string SqlText => Sql.Text;
     public int CaretOffset => Sql.CaretOffset;
     public string SelectedText => Sql.SelectedText;
@@ -72,6 +73,44 @@ internal sealed class EditorTab : IConnectionTab, IQueryExecutionTab
         Sql.TextArea.SetResourceReference(TextArea.SelectionBrushProperty, "WorkbenchSelection");
         SetTheme();
         Sql.Options.ConvertTabsToSpaces = true;
+        var vimSearch = new TextBlock
+        {
+            FontFamily = Sql.FontFamily,
+            Padding = new Thickness(4, 2, 4, 2),
+            Visibility = Visibility.Collapsed
+        };
+        vimSearch.SetResourceReference(TextBlock.BackgroundProperty, "WorkbenchHeader");
+        vimSearch.SetResourceReference(TextBlock.ForegroundProperty, "WorkbenchText");
+        var searchHighlight = new VimSearchHighlight(Sql.TextArea.TextView);
+        Vim = new VimEditorMode(Sql, commandBar.ShowVimMode, prompt =>
+        {
+            vimSearch.Text = prompt;
+            vimSearch.Visibility = prompt == null ? Visibility.Collapsed : Visibility.Visible;
+        }, searchHighlight.SetMatches, text =>
+        {
+            if (WpfWorkbenchInteraction.TryCopyText(text))
+            {
+                return true;
+            }
+            SetFeedback("Could not access the clipboard. Try again.");
+            return false;
+        }, () =>
+        {
+            string? text = WpfWorkbenchInteraction.TryReadClipboardText();
+            if (text == null)
+            {
+                SetFeedback("Could not access the clipboard. Try again.");
+            }
+            return text;
+        });
+        Sql.TextArea.PreviewTextInput += (_, e) =>
+        {
+            if (Vim.HandlesTextInput)
+            {
+                Vim.HandleText(e.Text);
+                e.Handled = true;
+            }
+        };
         var layout = new Grid { Margin = new Thickness(8) };
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(2, GridUnitType.Star), MinHeight = 110 });
@@ -79,7 +118,11 @@ internal sealed class EditorTab : IConnectionTab, IQueryExecutionTab
         layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(3, GridUnitType.Star), MinHeight = 120 });
 
         AddRow(commandBar.View, 0);
-        AddRow(Sql, 1);
+        var editorPanel = new DockPanel();
+        DockPanel.SetDock(vimSearch, Dock.Bottom);
+        editorPanel.Children.Add(vimSearch);
+        editorPanel.Children.Add(Sql);
+        AddRow(editorPanel, 1);
         var splitter = new GridSplitter
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,

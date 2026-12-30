@@ -22,7 +22,8 @@ internal static class WorkbenchTheme
         ("WorkbenchTargetText", "#25494A", "#94D6D3"),
         ("WorkbenchSuccessText", "#17603D", "#83D9A7"),
         ("WorkbenchDangerText", "#8E2635", "#FFA4B0"),
-        ("WorkbenchSelection", "#CCE4FF", "#2A4E79")
+        ("WorkbenchSelection", "#CCE4FF", "#2A4E79"),
+        ("WorkbenchSearchMatch", "#FFE399", "#685322")
     ];
 
     public static bool IsDark { get; private set; }

@@ -10,6 +10,7 @@ public partial class MainWindow
     void IMainWindowViewActions.OpenHistory() => OpenHistory();
     void IMainWindowViewActions.OpenFavorites() => OpenFavorites();
     void IMainWindowViewActions.ToggleTheme() => ToggleTheme();
+    void IMainWindowViewActions.SetVimModeEnabled(bool enabled) => SetVimModeEnabled(enabled);
     void IConnectionActions.ShowSavedConnections() => ShowSavedConnections();
     Task IConnectionActions.ReconnectAsync() => connectionCoordinator.ReconnectActiveTabAsync();
 

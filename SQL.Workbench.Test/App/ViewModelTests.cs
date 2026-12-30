@@ -31,6 +31,22 @@ public sealed class ViewModelTests
     }
 
     [Fact]
+    public void MainWindowViewModelTogglesVimFromTheDisplayedSetting()
+    {
+        var actions = new FakeMainWindowViewActions();
+        var viewModel = CreateMainWindowViewModel(actions);
+
+        Assert.False(viewModel.IsVimModeEnabled);
+        viewModel.ToggleVimModeCommand.Execute(null);
+        Assert.Equal(true, actions.RequestedVimMode);
+
+        viewModel.ShowVimMode(true);
+        Assert.True(viewModel.IsVimModeEnabled);
+        viewModel.ToggleVimModeCommand.Execute(null);
+        Assert.Equal(false, actions.RequestedVimMode);
+    }
+
+    [Fact]
     public async Task MainWindowAndEditorTabCommandsUseTheirOwnActions()
     {
         var actions = new FakeMainWindowViewActions();
@@ -164,11 +180,13 @@ public sealed class ViewModelTests
     private sealed class FakeMainWindowViewActions : IMainWindowViewActions
     {
         public List<string> Calls { get; } = [];
+        public bool? RequestedVimMode { get; private set; }
 
         public void OpenWorkspaceMenu(object? target) => Calls.Add("OpenWorkspaceMenu");
         public void OpenHistory() => Calls.Add("OpenHistory");
         public void OpenFavorites() => Calls.Add("OpenFavorites");
         public void ToggleTheme() => Calls.Add("ToggleTheme");
+        public void SetVimModeEnabled(bool enabled) => RequestedVimMode = enabled;
     }
 
     private static MainWindowViewModel CreateMainWindowViewModel(

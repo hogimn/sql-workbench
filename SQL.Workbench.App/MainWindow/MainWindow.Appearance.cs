@@ -1,5 +1,3 @@
-using System.Windows;
-
 namespace SqlWorkbench;
 
 public partial class MainWindow
@@ -25,5 +23,16 @@ public partial class MainWindow
         {
             editor.SetTheme();
         }
+    }
+
+    private void SetVimModeEnabled(bool enabled)
+    {
+        WorkspaceSession.SetVimModeEnabled(enabled);
+        viewModel.ShowVimMode(enabled);
+        foreach (var editor in OpenEditorTabs)
+        {
+            editor.Vim.SetEnabled(enabled);
+        }
+        SaveWorkspace();
     }
 }

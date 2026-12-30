@@ -22,6 +22,12 @@ internal sealed class EditorTabCommandBar
         VerticalAlignment = VerticalAlignment.Center,
         TextTrimming = TextTrimming.CharacterEllipsis
     };
+    private readonly TextBlock vimMode = new()
+    {
+        Margin = new Thickness(8, 0, 0, 0),
+        VerticalAlignment = VerticalAlignment.Center,
+        Visibility = Visibility.Collapsed
+    };
     private readonly Border transactionBadge = new()
     {
         Padding = new Thickness(8, 4, 8, 4),
@@ -53,6 +59,12 @@ internal sealed class EditorTabCommandBar
     public FluentButton Rollback { get; } = new() { Content = "Rollback" };
 
     public EditorTabCommandBar() => View = CreateView();
+
+    public void ShowVimMode(string? mode)
+    {
+        vimMode.Text = mode;
+        vimMode.Visibility = mode == null ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     public void Bind()
     {
@@ -131,6 +143,8 @@ internal sealed class EditorTabCommandBar
         transactionBadge.Child = transactionStatus;
         AutomationProperties.SetLiveSetting(transactionStatus, AutomationLiveSetting.Polite);
         transaction.Children.Add(transactionBadge);
+        vimMode.SetResourceReference(TextBlock.ForegroundProperty, "WorkbenchMutedText");
+        transaction.Children.Add(vimMode);
         commandBar.Children.Add(runGroup);
         commandBar.Children.Add(transaction);
         return commandBar;

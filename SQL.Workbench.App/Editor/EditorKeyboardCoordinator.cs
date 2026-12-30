@@ -17,10 +17,59 @@ internal sealed class EditorKeyboardCoordinator(
     EditorTabViewHost editorTabViewHost,
     EditorTabCloseCoordinator editorTabCloseCoordinator,
     ConnectionCoordinator connectionCoordinator,
+    SqlCompletionCoordinator completionCoordinator,
     QueryRunCommands queryRunCommands,
     ExecutionPlanCommands executionPlanCommands)
 {
     private static ModifierKeys ControlShift => ModifierKeys.Control | ModifierKeys.Shift;
+
+    public async Task HandlePreviewKeyAsync(KeyEventArgs e, EditorTab? editor, ModifierKeys modifiers)
+    {
+        bool editorFocused = editor?.Sql.IsKeyboardFocusWithin == true;
+        if (editorFocused && editor is { IsRenaming: false })
+        {
+            if (TryHandleVimKey(editor, e.Key, modifiers))
+            {
+                e.Handled = true;
+                return;
+            }
+            if (e.Key == Key.Space && modifiers == ModifierKeys.Control)
+            {
+                e.Handled = true;
+                await completionCoordinator.ShowAsync(editor);
+                return;
+            }
+        }
+
+        e.Handled = await HandleAsync(new EditorKeyboardInput(e.Key, e.SystemKey, modifiers, editor, editorFocused));
+    }
+
+    private static bool TryHandleVimKey(EditorTab editor, Key key, ModifierKeys modifiers)
+    {
+        if (!editor.Vim.IsEnabled)
+        {
+            return false;
+        }
+        if (VimEditorMode.IsEscapeShortcut(key, modifiers))
+        {
+            if (editor.ExecutionState.IsRunning)
+            {
+                editor.CancelOperation();
+                return true;
+            }
+            if (editor.Completion is { } completion)
+            {
+                completion.Close();
+                return true;
+            }
+        }
+        if (key == Key.O && modifiers == ModifierKeys.Control && !editor.Vim.IsSearching)
+        {
+            editor.InvalidateCompletion();
+        }
+
+        return editor.Completion == null && editor.Vim.HandleKey(key, modifiers);
+    }
 
     public async Task<bool> HandleAsync(EditorKeyboardInput input)
     {

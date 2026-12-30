@@ -78,11 +78,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow,
             editorTabViewHost,
             editorTabCloseCoordinator,
             connectionCoordinator,
+            completionCoordinator,
             queryRunCommands,
             executionPlanCommands);
         viewModel.Explorer.PreviewRequested += PreviewExplorerObject;
         viewModel.Explorer.OpenDetailsRequested += ShowObjectDetails;
         RestoreWorkspace();
+        viewModel.ShowVimMode(WorkspaceSession.VimModeEnabled);
         workspaceInitialized = true;
         UpdateConnectionControls();
         StartIdleConnectionTimer();

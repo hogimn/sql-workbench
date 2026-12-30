@@ -6,4 +6,5 @@ internal interface IMainWindowViewActions
     void OpenHistory();
     void OpenFavorites();
     void ToggleTheme();
+    void SetVimModeEnabled(bool enabled);
 }

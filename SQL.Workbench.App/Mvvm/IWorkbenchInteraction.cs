@@ -63,4 +63,16 @@ internal sealed class WpfWorkbenchInteraction(Window owner) : IWorkbenchInteract
             return false;
         }
     }
+
+    public static string? TryReadClipboardText()
+    {
+        try
+        {
+            return Clipboard.GetText();
+        }
+        catch (ExternalException)
+        {
+            return null;
+        }
+    }
 }

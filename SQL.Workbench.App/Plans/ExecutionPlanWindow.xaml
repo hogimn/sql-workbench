@@ -1,0 +1,86 @@
+<ui:FluentWindow x:Class="SqlWorkbench.ExecutionPlanWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:SqlWorkbench.Plans"
+        mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:ExecutionPlanViewModel, IsDesignTimeCreatable=False}"
+        ExtendsContentIntoTitleBar="True"
+        Title="{Binding WindowTitle}" Width="960" Height="570" MinWidth="560" MinHeight="340"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{DynamicResource WorkbenchCanvas}" Foreground="{DynamicResource WorkbenchText}">
+    <DockPanel Background="{DynamicResource WorkbenchCanvas}">
+        <ui:TitleBar DockPanel.Dock="Top" Title="{Binding Title, RelativeSource={RelativeSource AncestorType=ui:FluentWindow}}"
+                     ShowMaximize="False" ShowMinimize="False"/>
+        <DockPanel Margin="16,6,16,16">
+            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                <TextBlock x:Name="PlanHeading" Text="{Binding Heading}" FontSize="20" FontWeight="SemiBold"/>
+                <TextBlock x:Name="TargetLabel" Text="{Binding Target}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                <TextBlock x:Name="ScopeLabel" Text="{Binding ScopeLabel}" Margin="0,4,0,0" TextWrapping="Wrap"
+                           Foreground="{DynamicResource WorkbenchMutedText}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ScopeLabel}" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                <TextBlock x:Name="Feedback" Text="{Binding Feedback}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <ui:Button Content="Copy plan text" Command="{Binding CopyPlanCommand}" Margin="0,0,6,0"/>
+                <ui:Button Content="Close" Command="{Binding CloseCommand}" Margin="0"/>
+            </StackPanel>
+            <TabControl>
+                <TabItem Header="Plan tree">
+                    <Grid Margin="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="3*" MinWidth="210"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="2*" MinWidth="145"/>
+                        </Grid.ColumnDefinitions>
+                        <TreeView x:Name="Steps" ItemsSource="{Binding Roots}" SelectedItemChanged="StepSelectionChanged"
+                                  AutomationProperties.Name="Execution plan steps"
+                                  Background="{DynamicResource WorkbenchSurface}" Foreground="{DynamicResource WorkbenchText}"
+                                  BorderBrush="{DynamicResource WorkbenchBorder}"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                            <TreeView.ItemContainerStyle>
+                                <Style TargetType="TreeViewItem">
+                                    <Setter Property="IsExpanded" Value="True"/>
+                                </Style>
+                            </TreeView.ItemContainerStyle>
+                            <TreeView.ItemTemplate>
+                                <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                                    <StackPanel Margin="0,3">
+                                        <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" Foreground="{DynamicResource WorkbenchText}"/>
+                                        <TextBlock Text="{Binding Statistics}" Foreground="{DynamicResource WorkbenchMutedText}"/>
+                                    </StackPanel>
+                                </HierarchicalDataTemplate>
+                            </TreeView.ItemTemplate>
+                        </TreeView>
+                        <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent"/>
+                        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                            <StackPanel DataContext="{Binding SelectedStep}" Margin="8">
+                                <TextBlock Text="{Binding OperationLabel}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding ObjectLabel}" TextWrapping="Wrap"/>
+                                <TextBlock Margin="0,8,0,0" Text="{Binding Statistics}" TextWrapping="Wrap"/>
+                                <TextBlock Margin="0,12,0,3" Text="Access predicate" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding AccessPredicate, TargetNullValue=—}" TextWrapping="Wrap"/>
+                                <TextBlock Margin="0,12,0,3" Text="Filter predicate" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding FilterPredicate, TargetNullValue=—}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </TabItem>
+                <TabItem Header="Plan text">
+                    <TextBox x:Name="PlanText" Text="{Binding PlanText, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas"
+                             HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                             TextWrapping="NoWrap" AutomationProperties.Name="Execution plan text"/>
+                </TabItem>
+            </TabControl>
+        </DockPanel>
+    </DockPanel>
+</ui:FluentWindow>

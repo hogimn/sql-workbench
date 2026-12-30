@@ -1,0 +1,155 @@
+<ui:FluentWindow x:Class="SqlWorkbench.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:SqlWorkbench.ViewModels"
+        mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:MainWindowViewModel, IsDesignTimeCreatable=False}"
+        ExtendsContentIntoTitleBar="True"
+        Title="SQL Workbench" Width="1250" Height="800" MinWidth="940" MinHeight="610"
+        Background="{DynamicResource WorkbenchCanvas}" Foreground="{DynamicResource WorkbenchText}" FontFamily="Segoe UI" FontSize="13"
+        Closing="WindowClosing" PreviewKeyDown="WindowKeyDown">
+    <ui:FluentWindow.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+    </ui:FluentWindow.Resources>
+    <Window.InputBindings>
+        <KeyBinding Key="W" Modifiers="Control" Command="{Binding EditorTabs.CloseTabCommand}"/>
+    </Window.InputBindings>
+    <Grid Background="{DynamicResource WorkbenchCanvas}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <ui:TitleBar Title="{Binding Title, RelativeSource={RelativeSource AncestorType=ui:FluentWindow}}"
+                     Icon="{ui:SymbolIcon Database24}"/>
+        <Border Grid.Row="1" Background="{DynamicResource WorkbenchSurface}"
+                BorderBrush="{DynamicResource WorkbenchBorder}" BorderThickness="0,1,0,1" Padding="14,8">
+            <DockPanel>
+                <ui:Button DockPanel.Dock="Right" Content="Manage connections…" Command="{Binding ConnectionPicker.ManageConnectionsCommand}"
+                           Icon="{ui:SymbolIcon Database24}"/>
+                <ui:Button DockPanel.Dock="Right" Content="Workspace ▾" Command="{Binding OpenWorkspaceMenuCommand}"
+                           CommandParameter="{Binding RelativeSource={RelativeSource Self}}"
+                           Margin="0,0,8,0">
+                    <ui:Button.ContextMenu>
+                        <ContextMenu Placement="Bottom" Background="{DynamicResource WorkbenchSurface}"
+                                         Foreground="{DynamicResource WorkbenchText}">
+                            <MenuItem Header="History…" Command="{Binding DataContext.OpenHistoryCommand, RelativeSource={RelativeSource AncestorType={x:Type ContextMenu}}}"/>
+                            <MenuItem Header="Favorites…" Command="{Binding DataContext.OpenFavoritesCommand, RelativeSource={RelativeSource AncestorType={x:Type ContextMenu}}}"/>
+                            <Separator/>
+                            <MenuItem x:Name="ThemeMenuItem"
+                                      Header="{Binding DataContext.ThemeMenuLabel, RelativeSource={RelativeSource AncestorType={x:Type ContextMenu}}}"
+                                      Command="{Binding DataContext.ToggleThemeCommand, RelativeSource={RelativeSource AncestorType={x:Type ContextMenu}}}"/>
+                        </ContextMenu>
+                    </ui:Button.ContextMenu>
+                </ui:Button>
+                <StackPanel Orientation="Horizontal">
+                    <ui:Button Content="Open SQL…" Command="{Binding EditorTabs.OpenScriptCommand}" Icon="{ui:SymbolIcon FolderOpen24}"
+                               ToolTip="Open SQL (Ctrl+O)" Margin="0,0,6,0"/>
+                    <ui:Button Content="Save SQL" Command="{Binding EditorTabs.SaveScriptCommand}" Icon="{ui:SymbolIcon Save24}"
+                               ToolTip="Save SQL (Ctrl+S)" Margin="0,0,6,0"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <Grid Grid.Row="2" Margin="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="275" MinWidth="210"/>
+                <ColumnDefinition Width="6"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Border Background="{DynamicResource WorkbenchSurface}" Padding="12" CornerRadius="8"
+                    BorderBrush="{DynamicResource WorkbenchBorder}" BorderThickness="1">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Database explorer" FontWeight="SemiBold" FontSize="15"/>
+                    <StackPanel DockPanel.Dock="Top" Margin="0,10,0,8">
+                        <Label Content="_Schema" Target="{Binding ElementName=Schema}" Padding="0,0,0,3"/>
+                        <ComboBox x:Name="Schema" ItemsSource="{Binding Explorer.Schemas}"
+                                  SelectedItem="{Binding Explorer.SelectedSchema, Mode=TwoWay}"/>
+                        <Label Content="_Find table or view" Target="{Binding ElementName=ObjectFilter}" Padding="0,7,0,3"/>
+                        <TextBox x:Name="ObjectFilter" Text="{Binding Explorer.ObjectFilter, UpdateSourceTrigger=PropertyChanged}"/>
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Bottom">
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,4">
+                            <ui:Button Margin="0,0,6,0" x:Name="PreviewButton" Content="Preview data" Command="{Binding Explorer.PreviewCommand}"/>
+                            <ui:Button x:Name="DetailsButton" Content="Details…" Command="{Binding Explorer.OpenDetailsCommand}"/>
+                        </StackPanel>
+                        <DataGrid x:Name="Columns" ItemsSource="{Binding Explorer.Columns}" Height="150" IsReadOnly="True" CanUserAddRows="False"
+                                  HeadersVisibility="Column" AutoGenerateColumns="False">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Column" Binding="{Binding Name}" Width="*"/>
+                                <DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                    <ListBox x:Name="Objects" ItemsSource="{Binding Explorer.Objects}"
+                             SelectedItem="{Binding Explorer.SelectedObject, Mode=TwoWay}" DisplayMemberPath="Label">
+                        <ListBox.InputBindings>
+                            <MouseBinding MouseAction="LeftDoubleClick" Command="{Binding Explorer.PreviewCommand}"/>
+                        </ListBox.InputBindings>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+            <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" Background="Transparent"/>
+            <Border Grid.Column="2" Background="{DynamicResource WorkbenchSurface}" CornerRadius="8"
+                    BorderBrush="{DynamicResource WorkbenchBorder}" BorderThickness="1">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel Margin="10,8" LastChildFill="True">
+                        <ui:Button Margin="0,0,6,0" Content="New SQL tab" Icon="{ui:SymbolIcon Add24}" Command="{Binding EditorTabs.NewTabCommand}"/>
+                        <ui:Button Content="Close tab" Command="{Binding EditorTabs.CloseTabCommand}" ToolTip="Close tab (Ctrl+W)"/>
+                        <TextBlock Text="Tab connection" Margin="12,0,8,0" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource WorkbenchMutedText}"/>
+                        <ui:Button x:Name="ConnectionPicker" Content="{Binding ConnectionPicker.Label}"
+                                   AutomationProperties.Name="{Binding ConnectionPicker.AutomationName}"
+                                   ToolTip="{Binding ConnectionPicker.ToolTip}" Command="{Binding ConnectionPicker.ShowSavedConnectionsCommand}" MaxWidth="240"
+                                   Icon="{ui:SymbolIcon Database24}" FontWeight="SemiBold"/>
+                        <ui:Button x:Name="ConnectButton" Content="{Binding ConnectionPicker.ConnectButtonLabel}" Command="{Binding ConnectionPicker.ReconnectCommand}"
+                                   IsEnabled="{Binding ConnectionPicker.ConnectButtonEnabled}" Appearance="Primary"
+                                   Visibility="{Binding ConnectionPicker.ShowConnectButton, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="6,0,0,0"/>
+                        <TextBlock x:Name="ConnectionStatusText" Text="{Binding ConnectionPicker.Status}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource WorkbenchTargetText}"
+                                   ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                    </DockPanel>
+                    <TabControl x:Name="Tabs" Grid.Row="1" SelectionChanged="TabChanged">
+                        <TabControl.ItemContainerStyle>
+                            <Style TargetType="TabItem">
+                                <Setter Property="Foreground" Value="{DynamicResource WorkbenchText}"/>
+                                <Setter Property="Padding" Value="9,6"/>
+                                <Setter Property="Margin" Value="0,0,3,0"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="TabItem">
+                                            <Border x:Name="TabSurface" Background="Transparent" BorderBrush="Transparent"
+                                                    BorderThickness="1" CornerRadius="5,5,0,0" Padding="{TemplateBinding Padding}">
+                                                <ContentPresenter ContentSource="Header" RecognizesAccessKey="True"
+                                                                  VerticalAlignment="Center"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="TabSurface" Property="Background" Value="{DynamicResource WorkbenchHeader}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="TabSurface" Property="Background" Value="{DynamicResource WorkbenchSelection}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                                    <Setter TargetName="TabSurface" Property="BorderBrush" Value="{DynamicResource WorkbenchTargetText}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </TabControl.ItemContainerStyle>
+                    </TabControl>
+                </Grid>
+            </Border>
+        </Grid>
+        <TextBlock Grid.Row="3" x:Name="Status" Text="{Binding Status}" Foreground="{DynamicResource WorkbenchMutedText}"
+                   Margin="15,0,15,10" TextWrapping="Wrap"/>
+    </Grid>
+</ui:FluentWindow>

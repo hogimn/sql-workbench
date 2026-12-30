@@ -1,0 +1,17 @@
+name: sql-workbench-demo
+services:
+  oracle:
+    image: gvenzl/oracle-free:23-slim-faststart
+    environment:
+      ORACLE_RANDOM_PASSWORD: "yes"
+      APP_USER: WORKBENCH_DEMO
+      APP_USER_PASSWORD: WorkbenchDemo123
+    ports:
+      - "127.0.0.1:15219:1521"
+    volumes:
+      - ./01-seed.sql:/container-entrypoint-initdb.d/01-seed.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 5s
+      timeout: 5s
+      retries: 24

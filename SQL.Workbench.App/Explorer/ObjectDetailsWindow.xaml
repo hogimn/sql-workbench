@@ -1,0 +1,82 @@
+<ui:FluentWindow x:Class="SqlWorkbench.ObjectDetailsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:SqlWorkbench.Explorer"
+        mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:ObjectDetailsViewModel, IsDesignTimeCreatable=False}"
+        ExtendsContentIntoTitleBar="True"
+        Title="Object details" Width="860" Height="500" MinWidth="640" MinHeight="350"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{DynamicResource WorkbenchCanvas}" Foreground="{DynamicResource WorkbenchText}">
+    <ui:FluentWindow.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+        <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="CanUserAddRows" Value="False"/>
+            <Setter Property="AutoGenerateColumns" Value="False"/>
+            <Setter Property="EnableRowVirtualization" Value="True"/>
+            <Setter Property="HeadersVisibility" Value="Column"/>
+            <Setter Property="SelectionUnit" Value="CellOrRowHeader"/>
+        </Style>
+    </ui:FluentWindow.Resources>
+    <DockPanel Background="{DynamicResource WorkbenchCanvas}">
+        <ui:TitleBar DockPanel.Dock="Top" Title="{Binding Title, RelativeSource={RelativeSource AncestorType=ui:FluentWindow}}"
+                     ShowMaximize="False" ShowMinimize="False"/>
+        <DockPanel Margin="16,6,16,16">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                <ui:Button DockPanel.Dock="Right" Content="Open SELECT tab" Command="{Binding OpenSelectCommand}" Margin="6,0,0,0"/>
+                <ui:Button DockPanel.Dock="Right" Content="Copy name" Command="{Binding CopyNameCommand}"/>
+                <TextBlock x:Name="Heading" Text="{Binding Heading}" ToolTip="{Binding QualifiedName}"
+                           FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                <ui:Button DockPanel.Dock="Right" Content="Close" IsCancel="True"/>
+                <TextBlock x:Name="Feedback" Text="{Binding Feedback, Mode=OneWay}" TextWrapping="Wrap" VerticalAlignment="Center"
+                           AutomationProperties.LiveSetting="Polite"/>
+            </DockPanel>
+            <TabControl SelectedValuePath="Tag" SelectedValue="{Binding SelectedTab, Mode=TwoWay}">
+                <TabItem Header="Columns" Tag="Columns">
+                    <DataGrid ItemsSource="{Binding Columns}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="2*"/>
+                            <DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="*"/>
+                            <DataGridTextColumn Header="Nullable" Binding="{Binding Nullable}" Width="Auto"/>
+                            <DataGridTextColumn Header="Characters" Binding="{Binding CharacterLength}" Width="Auto"/>
+                            <DataGridTextColumn Header="Precision" Binding="{Binding Precision}" Width="Auto"/>
+                            <DataGridTextColumn Header="Scale" Binding="{Binding Scale}" Width="Auto"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </TabItem>
+                <TabItem x:Name="ConstraintsTab" Header="Constraints" Tag="Constraints"
+                         Visibility="{Binding ShowConstraints, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <DataGrid ItemsSource="{Binding Constraints}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Constraint" Binding="{Binding Name}" Width="*"/>
+                            <DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="Auto"/>
+                            <DataGridTextColumn Header="Column" Binding="{Binding Column}" Width="*"/>
+                            <DataGridTextColumn Header="Position" Binding="{Binding Position}" Width="Auto"/>
+                            <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="Auto"/>
+                            <DataGridTextColumn Header="Ref. owner" Binding="{Binding ReferencedOwner}" Width="Auto"/>
+                            <DataGridTextColumn Header="Ref. constraint" Binding="{Binding ReferencedConstraint}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </TabItem>
+                <TabItem x:Name="IndexesTab" Header="Indexes" Tag="Indexes"
+                         Visibility="{Binding ShowIndexes, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <DataGrid ItemsSource="{Binding Indexes}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Index" Binding="{Binding Name}" Width="*"/>
+                            <DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="Auto"/>
+                            <DataGridTextColumn Header="Uniqueness" Binding="{Binding Uniqueness}" Width="Auto"/>
+                            <DataGridTextColumn Header="Column" Binding="{Binding Column}" Width="*"/>
+                            <DataGridTextColumn Header="Position" Binding="{Binding Position}" Width="Auto"/>
+                            <DataGridTextColumn Header="Direction" Binding="{Binding Direction}" Width="Auto"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </TabItem>
+            </TabControl>
+        </DockPanel>
+    </DockPanel>
+</ui:FluentWindow>

@@ -1,0 +1,11 @@
+root = true
+
+[SQL.Workbench.QueryExecution/**/*.cs]
+dotnet_style_namespace_match_folder = false
+
+[SQL.Workbench.Workspace/**/*.cs]
+dotnet_style_namespace_match_folder = false
+
+# These public types retain the namespaces used before type forwarding.
+[SQL.Workbench.QueryContracts/*.cs]
+dotnet_style_namespace_match_folder = false

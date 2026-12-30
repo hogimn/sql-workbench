@@ -1,0 +1,12 @@
+global using SqlWorkbench.QueryEditing;
+global using SqlWorkbench.Workspace;
+global using SqlWorkbench.DatabaseProviders.QueryExecution.Queries;
+global using SqlWorkbench.Appearance;
+global using SqlWorkbench.Connections;
+global using SqlWorkbench.DatabaseProviders;
+global using SqlWorkbench.Editor;
+global using SqlWorkbench.Queries;
+global using SqlWorkbench.Results;
+global using SqlWorkbench.Mvvm;
+global using SqlWorkbench.Plans;
+global using SqlWorkbench.ViewModels;

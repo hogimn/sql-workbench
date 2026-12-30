@@ -1,0 +1,128 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      oracle_windows_smoke:
+        description: Run WPF smoke tests on the Windows runner with the Oracle demo
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build solution
+        run: dotnet build SQL.Workbench.slnx
+      - name: Start SQL Server LocalDB
+        shell: pwsh
+        run: |
+          $localDb = Get-Command SqlLocalDB.exe -ErrorAction SilentlyContinue
+          if ($localDb) {
+            $localDbPath = $localDb.Source
+          } else {
+            $localDbPath = Get-ChildItem "$env:ProgramFiles/Microsoft SQL Server/*/Tools/Binn/SqlLocalDB.exe" -ErrorAction SilentlyContinue |
+              Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+          }
+          if (!$localDbPath) {
+            $installer = Join-Path $env:RUNNER_TEMP SqlLocalDB.msi
+            Invoke-WebRequest https://download.microsoft.com/download/3/8/d/38de7036-2433-4207-8eae-06e247e17b25/SqlLocalDB.msi -OutFile $installer
+            $installation = Start-Process msiexec.exe -ArgumentList "/i `"$installer`" /qn /norestart IACCEPTSQLLOCALDBLICENSETERMS=YES" -Wait -PassThru -WindowStyle Hidden
+            if ($installation.ExitCode -notin 0, 3010) { throw "LocalDB installation failed ($($installation.ExitCode))." }
+            $localDbPath = Join-Path $env:ProgramFiles 'Microsoft SQL Server/160/Tools/Binn/SqlLocalDB.exe'
+          }
+          if (!(Test-Path -LiteralPath $localDbPath)) { throw 'SQL Server LocalDB is required for the Windows smoke tests.' }
+          & $localDbPath start MSSQLLocalDB
+          if ($LASTEXITCODE -ne 0) { throw 'Could not start MSSQLLocalDB.' }
+          'SQL_WORKBENCH_SQLSERVER_CONNECTION=Data Source=(localdb)\MSSQLLocalDB;Initial Catalog=master;Integrated Security=True;TrustServerCertificate=True;ConnectRetryCount=0;Pooling=False' >> $env:GITHUB_ENV
+      - name: Run tests and collect coverage
+        run: dotnet test SQL.Workbench.slnx --no-build --collect "XPlat Code Coverage" --settings SQL.Workbench.Test/Coverage.runsettings --results-directory TestResults --logger trx
+      - name: Check line coverage
+        shell: pwsh
+        run: ./SQL.Workbench.Test/Check-LineCoverage.ps1 TestResults
+      - name: Require SQL Server WPF smoke test
+        run: ./SQL.Workbench.Test/Confirm-WpfSmokeTests.ps1 TestResults SqlServer
+      - name: Verify provider extension in an isolated build
+        shell: pwsh
+        run: ./SQL.Workbench.Test/Test-ProviderExtension.ps1
+      - name: Upload test results and coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-test-results
+          path: TestResults/
+
+  windows-oracle-smoke:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.oracle_windows_smoke && github.ref_name == github.event.repository.default_branch }}
+    runs-on: [self-hosted, Windows, sql-workbench-oracle]
+    timeout-minutes: 15
+    env:
+      SQL_WORKBENCH_ORACLE_DEMO: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Run WPF smoke tests against Oracle
+        run: dotnet test SQL.Workbench.Test/App --filter "FullyQualifiedName~ScriptKeepsCompletedResultsAfterAnOracleErrorAndCanRunAgain|FullyQualifiedName~TabsKeepTheirProfilesAndResultsWhenReconnectingAndPaging" --results-directory "TestResults/${{ github.run_id }}-${{ github.run_attempt }}" --logger trx
+      - name: Require both Oracle WPF smoke tests
+        run: ./SQL.Workbench.Test/Confirm-WpfSmokeTests.ps1 "TestResults/${{ github.run_id }}-${{ github.run_attempt }}" Oracle
+      - name: Upload Oracle WPF test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-oracle-smoke-results
+          path: TestResults/${{ github.run_id }}-${{ github.run_attempt }}/
+
+  database-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SQL_WORKBENCH_ORACLE_DEMO: "1"
+      SQL_WORKBENCH_CHECK_PLAN: "1"
+      SQL_WORKBENCH_SQLSERVER_ACCEPT_EULA: "Y"
+      SQL_WORKBENCH_SQLSERVER_DEMO: "1"
+      SQL_WORKBENCH_SQLSERVER_CONNECTION: "Server=127.0.0.1,14339;Database=workbench_demo;User ID=sa;Password=WorkbenchDemo123!;Encrypt=True;TrustServerCertificate=True"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Start Oracle and grant demo plan access
+        run: |
+          docker compose -f test-data/compose.yaml up -d --wait --wait-timeout 300
+          docker compose -f test-data/compose.yaml exec -T oracle sqlplus -s / as sysdba < test-data/oracle-plan-access.sql
+      - name: Start and seed SQL Server demo
+        run: |
+          docker compose -f test-data/compose.sql-server.yaml up -d --wait --wait-timeout 180
+          docker compose -f test-data/compose.sql-server.yaml exec -T sqlserver bash -c '/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -i /seed/sql-server-demo.sql -b'
+      - name: Run DatabaseProviders tests and collect coverage
+        run: dotnet test SQL.Workbench.Test/DatabaseProviders --collect "XPlat Code Coverage" --settings SQL.Workbench.Test/Coverage.runsettings --results-directory TestResults --logger trx
+      - name: Require both recovery tests and 70% provider line coverage
+        shell: pwsh
+        run: |
+          ./SQL.Workbench.Test/Confirm-RecoveryTest.ps1 TestResults Oracle
+          ./SQL.Workbench.Test/Confirm-RecoveryTest.ps1 TestResults SqlServer
+          ./SQL.Workbench.Test/Check-LineCoverage.ps1 TestResults -MinimumCoverage @{ 'SQL.Workbench.DatabaseProviders' = 0.70 }
+      - name: Upload database test results and coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: database-test-results
+          path: TestResults/
+      - name: Stop Oracle demo
+        if: always()
+        run: docker compose -f test-data/compose.yaml down -v
+      - name: Stop SQL Server demo
+        if: always()
+        run: docker compose -f test-data/compose.sql-server.yaml down -v

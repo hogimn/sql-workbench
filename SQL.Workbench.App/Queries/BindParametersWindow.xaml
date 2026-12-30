@@ -1,0 +1,43 @@
+<ui:FluentWindow x:Class="SqlWorkbench.BindParametersWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:SqlWorkbench.Queries"
+        mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:BindParametersViewModel, IsDesignTimeCreatable=False}"
+        ExtendsContentIntoTitleBar="True"
+        xmlns:local="clr-namespace:SqlWorkbench.Queries"
+        Title="Query parameters" Width="650" Height="390" MinWidth="535" MinHeight="300"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{DynamicResource WorkbenchCanvas}" Foreground="{DynamicResource WorkbenchText}">
+    <DockPanel Background="{DynamicResource WorkbenchCanvas}">
+        <ui:TitleBar DockPanel.Dock="Top" Title="{Binding Title, RelativeSource={RelativeSource AncestorType=ui:FluentWindow}}"
+                     ShowMaximize="False" ShowMinimize="False"/>
+        <DockPanel Margin="16,6,16,16">
+            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                <TextBlock FontSize="19" FontWeight="SemiBold" Text="Bind values"/>
+                <TextBlock Margin="0,4,0,0" Text="{Binding Target}" TextWrapping="Wrap"/>
+            </StackPanel>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                <ui:Button DockPanel.Dock="Right" Content="Cancel" IsCancel="True" Margin="0"/>
+                <ui:Button DockPanel.Dock="Right" Content="Run" IsDefault="True" Command="{Binding ConfirmCommand}" Margin="0,0,6,0" Appearance="Primary"/>
+                <TextBlock x:Name="ErrorText" Text="{Binding Error, Mode=OneWay}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource WorkbenchDangerText}"
+                           AutomationProperties.LiveSetting="Polite"/>
+            </DockPanel>
+            <DataGrid x:Name="Parameters" ItemsSource="{Binding Parameters}" AutoGenerateColumns="False" CanUserAddRows="False"
+                      CanUserDeleteRows="False" CanUserSortColumns="False" HeadersVisibility="Column">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Parameter" Binding="{Binding Label}" IsReadOnly="True" Width="*"/>
+                    <DataGridComboBoxColumn Header="Type" Width="110"
+                                            ItemsSource="{x:Static local:BindParameterInput.Types}"
+                                            SelectedItemBinding="{Binding Kind, UpdateSourceTrigger=PropertyChanged}"/>
+                    <DataGridTextColumn Header="Value" Width="2*"
+                                        Binding="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
+                                        ClipboardContentBinding="{Binding Text}"/>
+                    <DataGridCheckBoxColumn Header="NULL" Width="75"
+                                            Binding="{Binding IsNull, UpdateSourceTrigger=PropertyChanged}"/>
+                </DataGrid.Columns>
+            </DataGrid>
+        </DockPanel>
+    </DockPanel>
+</ui:FluentWindow>

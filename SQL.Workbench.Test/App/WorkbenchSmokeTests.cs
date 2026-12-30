@@ -1,0 +1,487 @@
+using SqlWorkbench.Appearance;
+using SqlWorkbench.Connections;
+using SqlWorkbench.DatabaseProviders;
+using SqlWorkbench.Editor;
+using SqlWorkbench.Results;
+using SqlWorkbench;
+using SqlWorkbench.ViewModels;
+using SqlWorkbench.DatabaseProviders.QueryExecution.Queries;
+using CultureInfo = System.Globalization.CultureInfo;
+using System.Data;
+using System.IO;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Spreadsheet;
+using ICSharpCode.AvalonEdit;
+using SqlWorkbench.Workspace;
+using Xunit;
+using Button = Wpf.Ui.Controls.Button;
+
+namespace SqlWorkbench.AppTests;
+
+public sealed partial class WorkbenchSmokeTests
+{
+    private static readonly string[] ExpectedFilteredSheetCells = ["ID", "205"];
+    private static readonly string[] ExpectedTnsAliases = ["QA_DB", "STAGING_DB"];
+
+    private static readonly Lazy<Task<Dispatcher>> Ui = new(StartDispatcher);
+
+    [Fact]
+    public void ReconnectingKeepsResultsOnlyForTheSameSavedProfile()
+    {
+        var profile = new Profile("Demo", "localhost", "15219", "FREEPDB1", "WORKBENCH_DEMO", "saved-password");
+        var otherProfile = profile with { Username = "OTHER_USER" };
+        var database = new TabConnectionState(profile, null);
+
+        Assert.True(database.CanKeepResults(profile));
+        Assert.False(database.CanKeepResults(otherProfile));
+
+        database.Connect(new TabConnection(profile, "demo"));
+        Assert.False(database.CanKeepResults(profile));
+        Assert.Null(database.Profile!.ProtectedPassword);
+
+        database.Disconnect();
+        Assert.True(database.CanKeepResults(profile));
+        Assert.False(database.CanKeepResults(otherProfile));
+    }
+
+    [Fact]
+    public Task NewTabButtonAndCloseCommandUseTheIsolatedWorkspace() => RunOnUiAsync(() =>
+    {
+        var directory = Directory.CreateTempSubdirectory("SqlWorkbench.Wpf.");
+        try
+        {
+            string path = Path.Combine(directory.FullName, "workspace.json");
+            var window = new MainWindow(path);
+            try
+            {
+                window.Show();
+                var tabs = Assert.IsType<TabControl>(window.FindName("Tabs"));
+                Assert.Single(tabs.Items);
+                var firstTab = Assert.IsType<EditorTab>(Assert.IsType<TabItem>(tabs.SelectedItem).Tag);
+                Assert.NotNull(firstTab.Execute.Command);
+                Assert.NotNull(firstTab.Explain.Command);
+                Assert.NotNull(firstTab.Results.FetchNext.Command);
+                Invoke(FindButton(window, "New SQL tab"));
+                Application.Current.Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
+                Assert.Equal(2, tabs.Items.Count);
+
+                Assert.IsType<MainWindowViewModel>(window.DataContext).EditorTabs.CloseTabCommand.Execute(null);
+                Assert.Single(tabs.Items);
+                var stored = new WorkspaceStore(path).Load();
+                Assert.Single(stored.Documents!);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ResultFilterBindingRestoresEachStatementFilter() => RunOnUiAsync(async () =>
+    {
+        using var execution = new EditorExecutionState();
+        var pane = new QueryResultsPane(execution);
+        var window = new Window { Content = pane, ShowActivated = false, ShowInTaskbar = false, Opacity = 0 };
+        var first = new DataTable();
+        first.Columns.Add("NAME", typeof(string));
+        first.Rows.Add("alpha");
+        first.Rows.Add("beta");
+        var second = first.Clone();
+        second.Rows.Add("gamma");
+        try
+        {
+            window.Show();
+            pane.AddScriptResult(1, new QueryResult(first, false, null), "first");
+            var filter = Assert.IsType<TextBox>(pane.FindName("resultFilter"));
+            var grid = Assert.IsType<DataGrid>(pane.FindName("grid"));
+            filter.Text = "alpha";
+            Assert.Single(grid.Items);
+
+            pane.AddScriptResult(2, new QueryResult(second, false, null), "second");
+            Assert.Empty(filter.Text);
+            var tabs = Assert.IsType<TabControl>(pane.FindName("scriptResults"));
+            tabs.SelectedIndex = 0;
+            Assert.Equal("alpha", filter.Text);
+            Assert.Single(grid.Items);
+
+            Invoke(FindButton(pane, "Clear"));
+            await WaitUntilAsync(() => filter.Text.Length == 0);
+            Assert.Empty(filter.Text);
+            Assert.Equal(2, grid.Items.Count);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    [WindowsOracleFact]
+    public Task TabsKeepTheirProfilesAndResultsWhenReconnectingAndPaging() => RunOnUiAsync(async () =>
+    {
+        var directory = Directory.CreateTempSubdirectory("SqlWorkbench.WpfOracle.");
+        try
+        {
+            string path = Path.Combine(directory.FullName, "workspace.json");
+            string password = WindowsSavedPassword.Protect("WorkbenchDemo123");
+            var first = new Profile("First demo", "127.0.0.1", "15219", "FREEPDB1", "WORKBENCH_DEMO", password);
+            var second = first with { Name = "Second demo", Host = "localhost" };
+            var store = new WorkspaceStore(path);
+            store.Save(new WorkspaceState(first, Documents:
+            [
+                new ScriptDocument("SELECT LEVEL AS id FROM dual CONNECT BY LEVEL <= 205 ORDER BY id", null, null, false,
+                    ConnectionProfile: first with { ProtectedPassword = null }),
+                new ScriptDocument("SELECT 'second tab' AS label FROM dual", null, null, false,
+                    ConnectionProfile: second with { ProtectedPassword = null })
+            ], Profiles: [first, second]));
+
+            var window = new MainWindow(path) { ShowActivated = false, ShowInTaskbar = false, Opacity = 0 };
+            try
+            {
+                window.Show();
+                var tabs = Assert.IsType<TabControl>(window.FindName("Tabs"));
+                var reconnect = Assert.IsType<Button>(window.FindName("ConnectButton"));
+                var picker = Assert.IsType<Button>(window.FindName("ConnectionPicker"));
+
+                tabs.SelectedIndex = 0;
+                Assert.StartsWith("First demo", Assert.IsType<string>(picker.Content), StringComparison.Ordinal);
+                var firstPane = Assert.IsType<DependencyObject>(tabs.SelectedContent, exactMatch: false);
+                var firstResults = Assert.Single(Descendants(firstPane).OfType<DataGrid>());
+                Invoke(picker);
+                var menu = Assert.IsType<ContextMenu>(picker.ContextMenu);
+                var firstProfile = Assert.Single(menu.Items.OfType<MenuItem>(),
+                    item => AutomationProperties.GetName(item) == first.Name);
+                Assert.NotNull(firstProfile.Command);
+                firstProfile.Command.Execute(firstProfile.CommandParameter);
+                menu.IsOpen = false;
+                await RunConnectedTabAsync(firstPane);
+                Assert.Equal(200, firstResults.Items.Count);
+                Invoke(FindButton(firstPane, "Fetch next 200"));
+                await WaitUntilAsync(() => firstResults.Items.Count == 205);
+
+                var filter = Assert.Single(Descendants(firstPane).OfType<TextBox>(),
+                    box => AutomationProperties.GetName(box) == "Filter fetched rows");
+                filter.Text = "205";
+                var row = Assert.IsType<DataRowView>(Assert.Single(firstResults.Items.Cast<object>()));
+                Assert.Equal(205, Convert.ToInt32(row[0], CultureInfo.InvariantCulture));
+
+                tabs.SelectedIndex = 1;
+                Assert.StartsWith("Second demo", Assert.IsType<string>(picker.Content), StringComparison.Ordinal);
+                var secondPane = Assert.IsType<DependencyObject>(tabs.SelectedContent, exactMatch: false);
+                var secondResults = Assert.Single(Descendants(secondPane).OfType<DataGrid>());
+                Invoke(reconnect);
+                await RunConnectedTabAsync(secondPane);
+                var otherRow = Assert.IsType<DataRowView>(Assert.Single(secondResults.Items.Cast<object>()));
+                Assert.Equal("second tab", otherRow[0]);
+
+                tabs.SelectedIndex = 0;
+                Assert.StartsWith("First demo", Assert.IsType<string>(picker.Content), StringComparison.Ordinal);
+                Assert.Equal("205", filter.Text);
+                Assert.Single(firstResults.Items);
+
+                string workbookPath = Path.Combine(directory.FullName, "filtered.xlsx");
+                var saveDialog = SaveWorkbookThroughDialogAsync(window, workbookPath);
+                Invoke(FindButton(firstPane, "Export Excel…"));
+                await saveDialog;
+                var feedback = Assert.Single(Descendants(firstPane).OfType<TextBox>(),
+                    box => AutomationProperties.GetName(box) == "SQL execution feedback");
+                await WaitUntilAsync(() => feedback.Text.StartsWith("Exported 1 visible row", StringComparison.Ordinal));
+                using var workbook = SpreadsheetDocument.Open(workbookPath, false);
+                var sheet = Assert.Single(workbook.WorkbookPart!.WorksheetParts);
+                Assert.Equal(ExpectedFilteredSheetCells, sheet.Worksheet!.Descendants<Cell>().Select(cell => cell.InnerText));
+
+                async Task RunConnectedTabAsync(DependencyObject pane)
+                {
+                    var run = FindButton(pane, "Run");
+                    await WaitUntilAsync(() => reconnect.Visibility == Visibility.Collapsed && run.IsEnabled);
+                    Invoke(run);
+                    await WaitUntilAsync(() => Assert.Single(Descendants(pane).OfType<DataGrid>()).Items.Count > 0 && run.IsEnabled);
+                }
+            }
+            finally
+            {
+                window.Close();
+            }
+
+            var history = new QueryHistoryStore(Path.ChangeExtension(path, ".history.json")).Read();
+            Assert.Contains(history, item => item.Connection.Name == "First demo" && item.Sql.Contains("LEVEL", StringComparison.Ordinal));
+            Assert.Contains(history, item => item.Connection.Name == "Second demo" && item.Sql.Contains("second tab", StringComparison.Ordinal));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    });
+
+    [WindowsOracleFact]
+    public Task ScriptKeepsCompletedResultsAfterAnOracleErrorAndCanRunAgain() => RunOnUiAsync(async () =>
+    {
+        var directory = Directory.CreateTempSubdirectory("SqlWorkbench.Script.");
+        try
+        {
+            string path = Path.Combine(directory.FullName, "workspace.json");
+            var profile = new Profile("Demo", "127.0.0.1", "15219", "FREEPDB1", "WORKBENCH_DEMO",
+                WindowsSavedPassword.Protect("WorkbenchDemo123"));
+            var store = new WorkspaceStore(path);
+            var document = new ScriptDocument(
+                "SELECT LEVEL AS id FROM dual CONNECT BY LEVEL <= 450 ORDER BY id;\n" +
+                "SELECT 'second result' AS label FROM dual;\nSELECT 1 / 0 FROM dual;",
+                null, null, false, ConnectionProfile: profile with { ProtectedPassword = null });
+            store.Save(new WorkspaceState(profile, Documents: [document], Profiles: [profile]));
+            var window = new MainWindow(path) { ShowActivated = false, ShowInTaskbar = false, Opacity = 0 };
+            try
+            {
+                window.Show();
+                var tabs = Assert.IsType<TabControl>(window.FindName("Tabs"));
+                var pane = Assert.IsType<DependencyObject>(tabs.SelectedContent, exactMatch: false);
+                var run = FindButton(pane, "Run");
+                var reconnect = Assert.IsType<Button>(window.FindName("ConnectButton"));
+                Invoke(reconnect);
+                await WaitUntilAsync(() => reconnect.Visibility == Visibility.Collapsed && run.IsEnabled);
+
+                var options = Assert.Single(Descendants(pane).OfType<Button>(),
+                    button => AutomationProperties.GetName(button) == "SQL actions");
+                var menu = Assert.IsType<ContextMenu>(options.ContextMenu);
+                options.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, options));
+                Assert.True(menu.IsOpen);
+                var runScript = Assert.Single(menu.Items.OfType<MenuItem>(), item => Equals(item.Header, "Run script"));
+                var results = Assert.Single(Descendants(pane).OfType<DataGrid>());
+                var resultTabs = Assert.Single(Descendants(pane).OfType<TabControl>(),
+                    control => AutomationProperties.GetName(control) == "Script result tabs");
+                var feedback = Assert.Single(Descendants(pane).OfType<TextBox>(),
+                    box => AutomationProperties.GetName(box) == "SQL execution feedback");
+                menu.IsOpen = false;
+                Assert.NotNull(runScript.Command);
+                runScript.Command.Execute(runScript.CommandParameter);
+                await WaitUntilAsync(() => runScript.IsEnabled && feedback.Text.Contains("ORA-01476", StringComparison.Ordinal));
+                Assert.Contains("Stopped after 2 of 3 statements", feedback.Text, StringComparison.Ordinal);
+                Assert.Equal(2, resultTabs.Items.Count);
+                Assert.Equal("second result", Assert.IsType<DataRowView>(Assert.Single(results.Items.Cast<object>()))[0]);
+
+                resultTabs.SelectedIndex = 0;
+                Assert.Equal(200, results.Items.Count);
+                var fetchAll = FindButton(pane, "Fetch up to grid limit");
+                Invoke(fetchAll);
+                await WaitUntilAsync(() => results.Items.Count == 450 && run.IsEnabled);
+                Assert.Equal(450, Convert.ToInt32(Assert.IsType<DataRowView>(results.Items[449])[0], CultureInfo.InvariantCulture));
+                Assert.False(fetchAll.IsEnabled);
+
+                var editor = Assert.Single(Descendants(pane).OfType<TextEditor>());
+                editor.Text = "SELECT 99 FROM dual";
+                Invoke(run);
+                await WaitUntilAsync(() => run.IsEnabled && results.Items.Count == 1);
+                Assert.Equal(99, Convert.ToInt32(Assert.IsType<DataRowView>(results.Items[0])[0], CultureInfo.InvariantCulture));
+                Assert.Empty(resultTabs.Items);
+            }
+            finally
+            {
+                window.Close();
+            }
+
+            var history = new QueryHistoryStore(Path.ChangeExtension(path, ".history.json")).Read();
+            Assert.Contains(history, item => item.Outcome == "Failed" && item.Sql.Contains("1 / 0", StringComparison.Ordinal));
+            Assert.Contains(history, item => item.Outcome == "Succeeded" && item.Sql == "SELECT 99 FROM dual");
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    });
+
+    [Fact]
+    public Task HistoryCombinesConnectionDateAndSearchFilters() => RunOnUiAsync(() =>
+    {
+        var first = new Profile("First", "localhost", "1521", "FREEPDB1", "demo");
+        var second = first with { Name = "Second" };
+        var date = new DateTime(2025, 10, 2);
+        QueryHistoryEntry[] entries =
+        [
+            new(date, first, "SELECT 1 FROM dual", "Succeeded", TimeSpan.Zero),
+            new(date.AddHours(2), first, "SELECT 2 FROM dual", "Failed", TimeSpan.Zero),
+            new(date.AddDays(-1), first, "SELECT 3 FROM dual", "Failed", TimeSpan.Zero),
+            new(date, second, "SELECT 4 FROM dual", "Failed", TimeSpan.Zero)
+        ];
+        var window = new QueryHistoryWindow(entries);
+        try
+        {
+            window.Show();
+            var grid = Assert.IsType<DataGrid>(window.FindName("Entries"));
+            var connections = Assert.IsType<ComboBox>(window.FindName("Connections"));
+            var startedOn = Assert.IsType<Calendar>(window.FindName("StartedOn"));
+            var search = Assert.IsType<TextBox>(window.FindName("Filter"));
+            var preview = Assert.IsType<TextBox>(window.FindName("SqlPreview"));
+
+            Assert.Equal(4, grid.Items.Count);
+            connections.SelectedItem = entries[0].Target;
+            Assert.Equal(3, grid.Items.Count);
+            startedOn.SelectedDate = date;
+            Assert.Equal(2, grid.Items.Count);
+            search.Text = "FAILED";
+            Assert.Equal(entries[1], Assert.Single(grid.Items.Cast<QueryHistoryEntry>()));
+            Assert.Equal(entries[1].Sql, preview.Text);
+            search.Text = "nothing matches";
+            Assert.Empty(grid.Items);
+            Assert.Empty(preview.Text);
+        }
+        finally
+        {
+            window.Close();
+        }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ConnectionDialogValidatesProfilesAndLoadsTnsAliases() => RunOnUiAsync(async () =>
+    {
+        var directory = Directory.CreateTempSubdirectory("SqlWorkbench.TnsDialog.");
+        try
+        {
+            File.WriteAllText(Path.Combine(directory.FullName, "tnsnames.ora"), """
+                QA_DB = (DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=localhost)(PORT=15219))(CONNECT_DATA=(SERVICE_NAME=FREEPDB1)))
+                STAGING_DB = (DESCRIPTION=(ADDRESS=(PROTOCOL=TCP)(HOST=localhost)(PORT=15219))(CONNECT_DATA=(SERVICE_NAME=FREEPDB1)))
+                """);
+            var direct = new Profile("Direct", "localhost", "15219", "FREEPDB1", "WORKBENCH_DEMO");
+            var tns = direct with { Name = "TNS", ConnectionAlias = "STAGING_DB", AliasDirectory = directory.FullName };
+            Assert.Equal(ExpectedTnsAliases, DatabaseProviderCatalog.Default.ReadConnectionAliases(directory.FullName));
+            var dialog = new ConnectionDialog([direct, tns], tns, null);
+            try
+            {
+                dialog.Show();
+                var alias = Assert.IsType<ComboBox>(dialog.FindName("ConnectionAlias"));
+                Assert.Equal("Oracle", DatabaseProviderCatalog.Default.Name);
+                Assert.True(Assert.IsType<RadioButton>(dialog.FindName("AliasMode")).IsChecked);
+                var aliasStatus = Assert.IsType<TextBlock>(dialog.FindName("AliasListStatus"));
+                await WaitUntilAsync(() => alias.Items.Count == 2 || aliasStatus.Text.Length > 0);
+                Assert.True(alias.Items.Count == 2, aliasStatus.Text);
+                Assert.Equal("STAGING_DB", alias.Text);
+                Assert.Equal(ExpectedTnsAliases, alias.Items.Cast<string>());
+
+                var saved = Assert.IsType<ComboBox>(dialog.FindName("SavedProfiles"));
+                saved.SelectedItem = direct;
+                Assert.True(Assert.IsType<RadioButton>(dialog.FindName("DirectMode")).IsChecked);
+                Assert.Equal("localhost", Assert.IsType<TextBox>(dialog.FindName("Host")).Text);
+
+                var idle = Assert.IsType<TextBox>(dialog.FindName("IdleDisconnectMinutes"));
+                var feedback = Assert.IsType<TextBox>(dialog.FindName("Feedback"));
+                var save = Assert.IsType<Button>(dialog.FindName("SaveProfileButton"));
+                idle.Text = "-1";
+                Invoke(save);
+                await WaitUntilAsync(() => feedback.Text.Contains("whole number", StringComparison.Ordinal));
+                Assert.Contains(direct, dialog.Profiles);
+
+                idle.Text = "5";
+                Invoke(save);
+                await WaitUntilAsync(() => feedback.Text == "Profile saved.");
+                Assert.Contains(dialog.Profiles, profile => profile is { Name: "Direct", IdleDisconnectMinutes: 5 });
+                Assert.Contains(tns, dialog.Profiles);
+
+                var providers = Assert.IsType<ComboBox>(dialog.FindName("ProviderPicker"));
+                Assert.Contains("Oracle", providers.Items.Cast<SqlWorkbench.DatabaseProviders.IDatabaseProvider>().Select(provider => provider.Name));
+                Assert.Contains("SQL Server", providers.Items.Cast<SqlWorkbench.DatabaseProviders.IDatabaseProvider>().Select(provider => provider.Name));
+                providers.SelectedItem = providers.Items.Cast<SqlWorkbench.DatabaseProviders.IDatabaseProvider>()
+                    .Single(provider => provider.Id == "SQL Server");
+                Assert.Equal("1433", Assert.IsType<TextBox>(dialog.FindName("Port")).Text);
+                Assert.Equal(Visibility.Visible, Assert.IsType<CheckBox>(dialog.FindName("TrustServerCertificate")).Visibility);
+                Assert.Equal(Visibility.Collapsed, Assert.IsType<StackPanel>(dialog.FindName("AliasConnectionModes")).Visibility);
+            }
+            finally
+            {
+                dialog.Close();
+            }
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    });
+
+    private static async Task RunOnUiAsync(Func<Task> action)
+    {
+        var dispatcher = await Ui.Value.WaitAsync(TimeSpan.FromSeconds(10));
+        await dispatcher.InvokeAsync(action).Task.Unwrap().WaitAsync(TimeSpan.FromSeconds(60));
+    }
+
+    private static Task<Dispatcher> StartDispatcher()
+    {
+        var ready = new TaskCompletionSource<Dispatcher>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                app.Resources.Add("SelectableFeedback", new Style(typeof(TextBox)));
+                WorkbenchTheme.Apply(false);
+                ready.SetResult(Dispatcher.CurrentDispatcher);
+                Dispatcher.Run();
+            }
+            catch (Exception error)
+            {
+                ready.TrySetException(error);
+            }
+        })
+        { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return ready.Task;
+    }
+
+    private static Button FindButton(DependencyObject root, string name) =>
+        Assert.Single(Descendants(root).OfType<Button>(), button => Equals(button.Content, name));
+
+    private static void Invoke(Button button)
+    {
+        if (button.Command is { } command)
+        {
+            Assert.True(command.CanExecute(button.CommandParameter));
+            command.Execute(button.CommandParameter);
+            return;
+        }
+
+        var peer = new ButtonAutomationPeer(button);
+        Assert.IsType<IInvokeProvider>(peer.GetPattern(PatternInterface.Invoke), exactMatch: false).Invoke();
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+        while (!condition())
+        {
+            await Task.Delay(30, timeout.Token);
+        }
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>())
+        {
+            yield return child;
+            foreach (var descendant in Descendants(child))
+            {
+                yield return descendant;
+            }
+        }
+    }
+}
+
+internal sealed class WindowsOracleFactAttribute : FactAttribute
+{
+    public WindowsOracleFactAttribute()
+    {
+        if (Environment.GetEnvironmentVariable("SQL_WORKBENCH_ORACLE_DEMO") != "1")
+        {
+            Skip = "Set SQL_WORKBENCH_ORACLE_DEMO=1 to run this test against the local Oracle demo.";
+        }
+    }
+}

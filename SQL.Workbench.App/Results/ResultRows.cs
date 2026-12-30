@@ -1,0 +1,66 @@
+using System.ComponentModel;
+using System.Data;
+using System.Globalization;
+
+namespace SqlWorkbench.Results;
+
+internal static class ResultRows
+{
+    public static IReadOnlyList<DataRowView> Query(DataView rows, string filter, int? sortColumn,
+        ListSortDirection sortDirection)
+    {
+        IEnumerable<DataRowView> visible = rows.Cast<DataRowView>();
+        string search = filter.Trim();
+        if (search.Length > 0)
+        {
+            int columnCount = rows.Table?.Columns.Count ?? 0;
+            visible = visible.Where(row => ContainsText(row, search, columnCount));
+        }
+
+        if (sortColumn is int column)
+        {
+            var comparer = Comparer<object>.Create(CompareValues);
+            visible = sortDirection == ListSortDirection.Ascending
+                ? visible.OrderBy(row => row[column], comparer)
+                : visible.OrderByDescending(row => row[column], comparer);
+        }
+
+        return [.. visible];
+    }
+
+    private static bool ContainsText(DataRowView row, string search, int columnCount)
+    {
+        for (int column = 0; column < columnCount; column++)
+        {
+            if (DisplayValue(row[column]).Contains(search, StringComparison.CurrentCultureIgnoreCase))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static string DisplayValue(object? value) =>
+        value is null or DBNull ? "" : Convert.ToString(value, CultureInfo.CurrentCulture) ?? "";
+
+    private static int CompareValues(object? left, object? right)
+    {
+        if (left is null or DBNull)
+        {
+            return right is null or DBNull ? 0 : -1;
+        }
+        if (right is null or DBNull)
+        {
+            return 1;
+        }
+        if (left is string leftText && right is string rightText)
+        {
+            return StringComparer.CurrentCultureIgnoreCase.Compare(leftText, rightText);
+        }
+        if (left is IComparable comparable && left.GetType() == right.GetType())
+        {
+            return comparable.CompareTo(right);
+        }
+        return StringComparer.CurrentCultureIgnoreCase.Compare(DisplayValue(left), DisplayValue(right));
+    }
+}

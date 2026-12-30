@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/Application/">
+    <Project Path="SQL.Workbench.App/SQL.Workbench.App.csproj" />
+  </Folder>
+  <Folder Name="/Components/">
+    <Project Path="SQL.Workbench.QueryContracts/SQL.Workbench.QueryContracts.csproj" />
+    <Project Path="SQL.Workbench.QueryEditing/SQL.Workbench.QueryEditing.csproj" />
+    <Project Path="SQL.Workbench.Workspace/SQL.Workbench.Workspace.csproj" />
+    <Project Path="SQL.Workbench.DatabaseProviders/SQL.Workbench.DatabaseProviders.csproj" />
+  </Folder>
+  <Folder Name="/Test/">
+    <Project Path="SQL.Workbench.Test/App/SQL.Workbench.App.Tests.csproj" />
+    <Project Path="SQL.Workbench.Test/QueryEditing/SQL.Workbench.QueryEditing.Tests.csproj" />
+    <Project Path="SQL.Workbench.Test/DatabaseProviders/SQL.Workbench.DatabaseProviders.Tests.csproj" />
+    <Project Path="SQL.Workbench.Test/Workspace/SQL.Workbench.Workspace.Tests.csproj" />
+  </Folder>
+</Solution>

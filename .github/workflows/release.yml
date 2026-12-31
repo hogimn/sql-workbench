@@ -49,5 +49,5 @@ jobs:
           }
 
           gh release create $env:GITHUB_REF_NAME $installer[0].FullName $packages[0].FullName $feed.FullName `
-            --verify-tag --draft --title "SQL Workbench $env:GITHUB_REF_NAME" --generate-notes
+            --verify-tag --draft --title "$env:GITHUB_REF_NAME" --generate-notes
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

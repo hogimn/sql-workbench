@@ -21,11 +21,17 @@ internal sealed class EditorKeyboardCoordinator(
     QueryRunCommands queryRunCommands,
     ExecutionPlanCommands executionPlanCommands)
 {
+    private EditorTab? pendingVimWindowCommand;
     private static ModifierKeys ControlShift => ModifierKeys.Control | ModifierKeys.Shift;
 
     public async Task HandlePreviewKeyAsync(KeyEventArgs e, EditorTab? editor, ModifierKeys modifiers)
     {
         bool editorFocused = editor?.Sql.IsKeyboardFocusWithin == true;
+        if (HandleVimWindowCommand(editor, editorFocused, e.Key, modifiers))
+        {
+            e.Handled = true;
+            return;
+        }
         if (editorFocused && editor is { IsRenaming: false })
         {
             if (TryHandleVimKey(editor, e.Key, modifiers))
@@ -42,6 +48,49 @@ internal sealed class EditorKeyboardCoordinator(
         }
 
         e.Handled = await HandleAsync(new EditorKeyboardInput(e.Key, e.SystemKey, modifiers, editor, editorFocused));
+    }
+
+    private bool HandleVimWindowCommand(EditorTab? editor, bool editorFocused, Key key, ModifierKeys modifiers)
+    {
+        bool canLeaveEditor = editorFocused && editor is { IsRenaming: false, Completion: null }
+            && editor.Vim.IsNormal && !editor.Vim.IsSearching;
+        bool canLeaveResults = editor?.Vim.IsEnabled == true && editor.Results.HasVimFocus;
+        if (!canLeaveEditor && !canLeaveResults)
+        {
+            pendingVimWindowCommand = null;
+            return false;
+        }
+
+        if (key == Key.W && modifiers == ModifierKeys.Control)
+        {
+            pendingVimWindowCommand = editor;
+            return true;
+        }
+        if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift)
+        {
+            return false;
+        }
+        if (pendingVimWindowCommand == null)
+        {
+            return canLeaveResults && editor!.Results.HandleVimKey(key, modifiers);
+        }
+
+        bool sameTab = ReferenceEquals(pendingVimWindowCommand, editor);
+        pendingVimWindowCommand = null;
+        if (!sameTab || modifiers is not (ModifierKeys.None or ModifierKeys.Shift or ModifierKeys.Control))
+        {
+            return false;
+        }
+        if (canLeaveEditor && key is (Key.J or Key.Down))
+        {
+            editor!.Results.FocusVimGrid();
+        }
+        else if (canLeaveResults && key is (Key.K or Key.Up))
+        {
+            editor!.Results.RememberVimCell();
+            editor.Sql.TextArea.Focus();
+        }
+        return true;
     }
 
     private static bool TryHandleVimKey(EditorTab editor, Key key, ModifierKeys modifiers)

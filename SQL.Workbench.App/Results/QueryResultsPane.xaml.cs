@@ -87,6 +87,12 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
 
     private void RenderResult()
     {
+        CloseVimSearch();
+        vimSearchTerm = "";
+        lastVimCell = default;
+        ResetVimMotion();
+        vimJumps.Clear();
+        vimJumpIndex = -1;
         grid.Columns.Clear();
         resultColumns.Clear();
         sortColumn = null;

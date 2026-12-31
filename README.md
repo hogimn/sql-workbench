@@ -45,6 +45,19 @@ SQL completion suggests columns for table aliases and common table expressions a
 
 Turn on **Diff mode** in the result grid to highlight cells whose values differ from the previous visible row. Comparisons follow the current sort and filter order. **Changed columns only** keeps the first column for context and hides columns with no differences. Clear it to see all columns.
 
+In Vim Normal mode, press **Ctrl+W**, then **J** or **↓** to focus the result grid. Press **Ctrl+W**, then **K** or **↑** to return to the editor. The editor and grid remember the caret and current cell when you switch between them.
+
+| Result grid keys | Action |
+| --- | --- |
+| `h/j/k/l`, arrow keys | Move between visible cells. Use a count such as `3j` to repeat the motion. |
+| `w/e`, `b` | Move forward or backward across cells, wrapping at row boundaries. |
+| `0`, `^`, `$` | Move to the first, first nonblank, or last cell in the row. |
+| `gg`, `G`, `10G`, `50%` | Jump to the first row, last row, a numbered row, or a percentage of the result. |
+| `Ctrl+F/B`, `Ctrl+D/U` | Move a full or half page down or up. |
+| `/`, `?`, `n/N` | Find a cell forward or backward, then repeat in the same or opposite direction. |
+| `f/F`, `t/T` | Type a character to jump to a matching cell in the same row, or stop one cell short. |
+| `Ctrl+O/I` | Go back or forward through result jumps. |
+
 Results load one page at a time. Use **Fetch next 200** to load another page or **Fetch all rows** to load the rest into the grid. **Export Excel** saves the visible rows in the current sort order. With an open cursor, **Export full result** streams all rows to Excel in query order, independent of the grid filter and sort. It closes the cursor, so run the query again to resume fetching in the grid.
 
 **Run with stats** collects execution statistics and loads the full result into the grid.

@@ -11,6 +11,7 @@
         <RowDefinition Height="Auto"/>
         <RowDefinition/>
         <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
 
     <TabControl x:Name="scriptResults" Visibility="Collapsed" Margin="0,0,0,6"
@@ -57,6 +58,7 @@
     </DockPanel>
 
     <DataGrid x:Name="grid" Grid.Row="2" ItemsSource="{Binding VisibleRows}" Sorting="SortResults"
+              PreviewTextInput="HandleVimCharacter"
               AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
               EnableRowVirtualization="True" EnableColumnVirtualization="True"
               SelectionUnit="CellOrRowHeader" ClipboardCopyMode="IncludeHeader"/>
@@ -64,7 +66,13 @@
                Visibility="{Binding HasNoResult, Converter={StaticResource BooleanVisibility}}"
                HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
                TextWrapping="Wrap" Foreground="{DynamicResource WorkbenchMutedText}"/>
-    <TextBox Grid.Row="3" Text="{Binding Feedback, Mode=OneWay}" Margin="0,3,0,0"
+    <StackPanel x:Name="vimSearchBar" Grid.Row="3" Orientation="Horizontal" Margin="0,3,0,0" Visibility="Collapsed">
+        <Label x:Name="vimSearchPrompt" Content="/" Target="{Binding ElementName=vimSearchInput}" VerticalAlignment="Center"/>
+        <TextBox x:Name="vimSearchInput" MinWidth="180" AutomationProperties.Name="Find in result cells"/>
+        <TextBlock x:Name="vimSearchStatus" VerticalAlignment="Center" Margin="8,0,0,0"
+                   AutomationProperties.LiveSetting="Polite"/>
+    </StackPanel>
+    <TextBox Grid.Row="4" Text="{Binding Feedback, Mode=OneWay}" Margin="0,3,0,0"
              Style="{DynamicResource SelectableFeedback}" AutomationProperties.Name="SQL execution feedback"
              AutomationProperties.LiveSetting="Polite"/>
 </Grid>

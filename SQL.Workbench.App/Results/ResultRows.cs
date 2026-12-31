@@ -67,7 +67,7 @@ internal static class ResultRows
     {
         for (int column = 0; column < columnCount; column++)
         {
-            if (DisplayValue(row[column]).Contains(search, StringComparison.CurrentCultureIgnoreCase))
+            if (CellContainsText(row, column, search))
             {
                 return true;
             }
@@ -75,7 +75,10 @@ internal static class ResultRows
         return false;
     }
 
-    private static string DisplayValue(object? value) =>
+    public static bool CellContainsText(DataRowView row, int column, string search) =>
+        DisplayValue(row[column]).Contains(search, StringComparison.CurrentCultureIgnoreCase);
+
+    internal static string DisplayValue(object? value) =>
         value is null or DBNull ? "" : Convert.ToString(value, CultureInfo.CurrentCulture) ?? "";
 
     private static int CompareValues(object? left, object? right)

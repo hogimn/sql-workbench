@@ -90,6 +90,81 @@ public sealed partial class WorkbenchSmokeTests
     });
 
     [Fact]
+    public Task VimResultNavigationMovesAndSearchesVisibleCells() => RunOnUiAsync(() =>
+    {
+        using var execution = new EditorExecutionState();
+        var pane = new QueryResultsPane(execution);
+        var window = new Window { Content = pane, Width = 1000, Height = 450, ShowInTaskbar = false, Opacity = 0 };
+        using var rows = new DataTable();
+        rows.Columns.Add("Name", typeof(string));
+        rows.Columns.Add("Status", typeof(string));
+        rows.Rows.Add("alpha", "ready");
+        rows.Rows.Add("beta", "waiting");
+        rows.Rows.Add("gamma", "ready");
+
+        try
+        {
+            window.Show();
+            pane.ShowQueryResult(new QueryResult(rows, false, null), "select");
+            window.UpdateLayout();
+            var grid = Assert.IsType<DataGrid>(pane.FindName("grid"));
+            var search = Assert.IsType<TextBox>(pane.FindName("vimSearchInput"));
+            pane.FocusVimGrid();
+            Assert.Same(grid.Columns[0], grid.CurrentCell.Column);
+
+            Assert.True(pane.HandleVimKey(Key.J, ModifierKeys.None));
+            Assert.True(pane.HandleVimKey(Key.L, ModifierKeys.None));
+            Assert.Same(grid.Items[1], grid.CurrentCell.Item);
+            Assert.Same(grid.Columns[1], grid.CurrentCell.Column);
+
+            Assert.True(pane.HandleVimKey(Key.OemQuestion, ModifierKeys.None));
+            Assert.True(search.IsKeyboardFocusWithin);
+            search.Text = "READY";
+            Assert.True(pane.HandleVimKey(Key.Enter, ModifierKeys.None));
+            Assert.Equal("gamma", Assert.IsType<DataRowView>(grid.CurrentCell.Item)[0]);
+            Assert.Same(grid.Columns[1], grid.CurrentCell.Column);
+            Assert.True(pane.HandleVimKey(Key.N, ModifierKeys.None));
+            Assert.Same(grid.Items[0], grid.CurrentCell.Item);
+            Assert.True(pane.HandleVimKey(Key.N, ModifierKeys.Shift));
+            Assert.Same(grid.Items[2], grid.CurrentCell.Item);
+            Assert.Equal(3, grid.Items.Count);
+
+            Assert.True(pane.HandleVimKey(Key.G, ModifierKeys.None));
+            Assert.True(pane.HandleVimKey(Key.G, ModifierKeys.None));
+            Assert.Same(grid.Items[0], grid.CurrentCell.Item);
+            Assert.True(pane.HandleVimKey(Key.O, ModifierKeys.Control));
+            Assert.Same(grid.Items[2], grid.CurrentCell.Item);
+            Assert.True(pane.HandleVimKey(Key.I, ModifierKeys.Control));
+            Assert.Same(grid.Items[0], grid.CurrentCell.Item);
+
+            Assert.True(pane.HandleVimKey(Key.D2, ModifierKeys.None));
+            Assert.True(pane.HandleVimKey(Key.J, ModifierKeys.None));
+            Assert.Same(grid.Items[2], grid.CurrentCell.Item);
+            Assert.True(pane.HandleVimKey(Key.D4, ModifierKeys.Shift));
+            Assert.Same(grid.Columns[1], grid.CurrentCell.Column);
+            Assert.True(pane.HandleVimKey(Key.D0, ModifierKeys.None));
+            Assert.Same(grid.Columns[0], grid.CurrentCell.Column);
+            Assert.True(pane.HandleVimKey(Key.F, ModifierKeys.None));
+            grid.RaiseEvent(new TextCompositionEventArgs(Keyboard.PrimaryDevice, new TextComposition(InputManager.Current, grid, "r"))
+            {
+                RoutedEvent = TextCompositionManager.PreviewTextInputEvent
+            });
+            Assert.Same(grid.Columns[1], grid.CurrentCell.Column);
+
+            pane.RememberVimCell();
+            Assert.IsType<TextBox>(pane.FindName("resultFilter")).Focus();
+            pane.FocusVimGrid();
+            Assert.Same(grid.Items[2], grid.CurrentCell.Item);
+            Assert.Same(grid.Columns[1], grid.CurrentCell.Column);
+        }
+        finally
+        {
+            window.Close();
+        }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task DiffModeHighlightsChangedCellsAgainstThePreviousVisibleRow() => RunOnUiAsync(() =>
     {
         using var execution = new EditorExecutionState();

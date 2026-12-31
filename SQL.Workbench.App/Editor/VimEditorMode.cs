@@ -482,7 +482,7 @@ internal sealed class VimEditorMode
         characterCount = repeat;
     }
 
-    private static char ReadCommand(Key key, bool shift) => key switch
+    internal static char ReadCommand(Key key, bool shift) => key switch
     {
         >= Key.A and <= Key.Z => (char)((shift ? 'A' : 'a') + (key - Key.A)),
         >= Key.D0 and <= Key.D9 when !shift => (char)('0' + (key - Key.D0)),

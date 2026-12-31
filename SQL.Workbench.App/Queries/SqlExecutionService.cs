@@ -22,6 +22,6 @@ internal sealed class SqlExecutionService(QueryHistoryRecorder history)
     private Task<QueryResult> RunAsync(IQuerySession session, SqlCommandRequest command, Profile profile,
         bool collectStatistics, CancellationToken cancellationToken) =>
         history.RecordAsync(profile, command.Statement.Text, () => collectStatistics
-            ? session.ExecuteWithPlanAsync(command.Statement, command.Binds, QueryResultsViewModel.MaxFetchedRows, cancellationToken)
+            ? session.ExecuteWithPlanAsync(command.Statement, command.Binds, int.MaxValue, cancellationToken)
             : session.ExecuteAsync(command.Statement, command.Binds, cancellationToken), cancellationToken);
 }

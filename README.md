@@ -43,9 +43,9 @@ With the SQL editor focused, use **F7** for an estimated execution plan. Use **R
 
 SQL completion suggests columns for table aliases and common table expressions and can suggest join predicates from foreign keys.
 
-The grid holds up to 10,000 fetched rows per result. **Export Excel** saves the visible rows in the current sort order. When the result has an open cursor, **Export full result** writes the already fetched rows and the remaining cursor pages in query order, ignoring the grid filter and sort. It uses up the open cursor. To fetch more rows in the grid after exporting, run the query again.
+Results load one page at a time. Use **Fetch next 200** to load another page or **Fetch all rows** to load the rest into the grid. **Export Excel** saves the visible rows in the current sort order. With an open cursor, **Export full result** streams all rows to Excel in query order, independent of the grid filter and sort. It closes the cursor, so run the query again to resume fetching in the grid.
 
-**Run with stats** collects statistics for the full query and shows up to 10,000 rows. Run the query without statistics to export a larger result.
+**Run with stats** collects execution statistics and loads the full result into the grid.
 
 Workspace files without a `schemaVersion` are migrated when read and saved with version 1. A damaged workspace or an unsupported version can be preserved while saving the current session as a separate recovery copy.
 

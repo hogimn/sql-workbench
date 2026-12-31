@@ -7,7 +7,6 @@ namespace SqlWorkbench.Results;
 
 internal sealed class QueryResultsViewModel : ViewModelBase
 {
-    public const int MaxFetchedRows = 50 * QueryResult.PageSize;
     private const int ScriptResultLimit = 10;
     private readonly EditorExecutionState executionState;
     private readonly List<DisplayedResult> scriptResults = [];
@@ -54,7 +53,7 @@ internal sealed class QueryResultsViewModel : ViewModelBase
     public bool CanExportFull => ActiveResult?.CanFetchNext == true
         && executionState.Session != null
         && !executionState.IsBusy;
-    public bool CanFetchNext => CanExportFull && ActiveResult!.HasRoomForPage;
+    public bool CanFetchNext => CanExportFull;
     public bool CanExport => VisibleRows.Count > 0 && !executionState.IsBusy;
     public bool CanEditFilter => Table != null && !executionState.IsRunning;
     public bool HasFilter => Filter.Length > 0;
@@ -225,7 +224,6 @@ internal sealed class QueryResultsViewModel : ViewModelBase
         public string Sql { get; } = sql;
         public IQueryCursor? Cursor { get; } = cursor;
         public bool CanFetchNext => Cursor?.IsOpen == true;
-        public bool HasRoomForPage => Table.Rows.Count <= MaxFetchedRows - QueryResult.PageSize;
         public string Filter { get; set; } = "";
         public int? SortColumn { get; set; }
         public ListSortDirection SortDirection { get; set; }

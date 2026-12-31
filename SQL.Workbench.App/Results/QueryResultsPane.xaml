@@ -22,8 +22,9 @@
             <ui:Button x:Name="fetchNextButton" Margin="0,0,6,0"
                        Content="{Binding FetchNextLabel}"
                        ToolTip="Load the next page from this execution." IsEnabled="{Binding CanFetchNext}"/>
-            <ui:Button x:Name="fetchAllButton" Content="Fetch up to grid limit" Margin="0,0,6,0"
-                       ToolTip="Load up to 10,000 rows into the grid." IsEnabled="{Binding CanFetchNext}"/>
+            <ui:Button x:Name="fetchAllButton" Content="Fetch all rows" Margin="0,0,6,0"
+                       ToolTip="Load all remaining rows into the grid. Large results may use substantial memory."
+                       IsEnabled="{Binding CanFetchNext}"/>
             <ui:Button x:Name="exportButton" Content="Export Excel…" IsEnabled="{Binding CanExport}"
                        ToolTip="Save visible rows in the current sort order as an Excel workbook."/>
             <ui:Button x:Name="exportFullButton" Content="Export full result…" Margin="6,0,0,0"

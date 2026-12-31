@@ -272,7 +272,7 @@ public sealed partial class WorkbenchSmokeTests
 
                 resultTabs.SelectedIndex = 0;
                 Assert.Equal(200, results.Items.Count);
-                var fetchAll = FindButton(pane, "Fetch up to grid limit");
+                var fetchAll = FindButton(pane, "Fetch all rows");
                 Invoke(fetchAll);
                 await WaitUntilAsync(() => results.Items.Count == 450 && run.IsEnabled);
                 Assert.Equal(450, Convert.ToInt32(Assert.IsType<DataRowView>(results.Items[449])[0], CultureInfo.InvariantCulture));

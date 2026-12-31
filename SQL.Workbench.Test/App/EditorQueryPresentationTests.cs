@@ -37,8 +37,8 @@ public sealed class EditorQueryPresentationTests
         var result = new QueryResult(CreateRows(2), true, null);
         string message = EditorQueryPresentation.DescribeResult(SqlOperation.Read, result, TimeSpan.FromSeconds(1), true);
 
-        Assert.Contains("grid limit reached", message);
-        Assert.Contains("Run without statistics to export the full result", message);
+        Assert.Contains("row limit reached", message);
+        Assert.DoesNotContain("all rows fetched", message);
     }
 
     [Theory]

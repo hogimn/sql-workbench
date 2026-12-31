@@ -54,7 +54,6 @@ internal static class EditorQueryPresentation
     {
         string fetchStatus = (collectedStats, result.ReachedRowLimit) switch
         {
-            (true, true) => " · grid limit reached. Run without statistics to export the full result.",
             (true, false) => " · all rows fetched",
             (_, true) => " · row limit reached",
             _ => ""

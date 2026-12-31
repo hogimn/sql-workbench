@@ -60,25 +60,28 @@ public sealed partial class WorkbenchSmokeTests
             editor.Sql.Text = "SELECT TOP (20000) ROW_NUMBER() OVER (ORDER BY a.object_id, b.object_id) AS id FROM sys.all_objects a CROSS JOIN sys.all_objects b;";
             await commands.RunAsync(editor, SqlRunMode.Statement);
             await resultCommands.FetchAllAsync(editor);
-            var capped = Assert.IsType<QueryResultsViewModel.DisplayedResult>(editor.Results.ActiveResult);
-            Assert.Equal(QueryResultsViewModel.MaxFetchedRows, capped.Table.Rows.Count);
-            Assert.True(capped.Cursor?.IsOpen);
+            Assert.Equal(20000, editor.Results.ActiveResult?.Table.Rows.Count);
+            Assert.False(editor.Results.ActiveResult?.Cursor?.IsOpen);
+
+            await commands.RunAsync(editor, SqlRunMode.Statement);
+            var paged = Assert.IsType<QueryResultsViewModel.DisplayedResult>(editor.Results.ActiveResult);
+            Assert.True(paged.Cursor?.IsOpen);
 
             int exported = 0;
-            await foreach (var row in EditorResultCommands.ReadFullResultAsync(capped, CancellationToken.None))
+            await foreach (var row in EditorResultCommands.ReadFullResultAsync(paged, CancellationToken.None))
             {
                 Assert.Equal((long)++exported, Assert.IsType<long>(row[0]));
             }
             Assert.Equal(20000, exported);
-            Assert.Equal(QueryResultsViewModel.MaxFetchedRows, capped.Table.Rows.Count);
-            Assert.False(capped.Cursor?.IsOpen);
+            Assert.Equal(QueryResult.PageSize, paged.Table.Rows.Count);
+            Assert.False(paged.Cursor?.IsOpen);
 
             actual.Close();
             await commands.RunAsync(editor, SqlRunMode.StatementWithStatistics);
-            var boundedPlan = Assert.IsType<ExecutionPlanWindow>(Assert.Single(owner.OwnedWindows.Cast<Window>()));
-            boundedPlan.Close();
-            Assert.Equal(QueryResultsViewModel.MaxFetchedRows, editor.Results.ActiveResult?.Table.Rows.Count);
-            Assert.Contains("grid limit reached", editor.Results.Feedback);
+            var fullPlan = Assert.IsType<ExecutionPlanWindow>(Assert.Single(owner.OwnedWindows.Cast<Window>()));
+            fullPlan.Close();
+            Assert.Equal(20000, editor.Results.ActiveResult?.Table.Rows.Count);
+            Assert.Contains("all rows fetched", editor.Results.Feedback);
 
             for (int attempt = 0; attempt < 3; attempt++)
             {

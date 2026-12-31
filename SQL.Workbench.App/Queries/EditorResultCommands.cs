@@ -20,21 +20,15 @@ internal sealed class EditorResultCommands(QueryHistoryRecorder historyRecorder)
         }
 
         int offset = result.Table.Rows.Count;
-        if (!result.HasRoomForPage)
-        {
-            return;
-        }
         string progress = fetchAll
-            ? $"Fetching up to the grid limit · {offset:N0} fetched…"
+            ? $"Fetching all rows · {offset:N0} fetched…"
             : $"Fetching rows {offset + 1:N0}–{offset + QueryResult.PageSize:N0}…";
         await EditorOperationRunner.RunAsync(editor, progress, async cancellationToken =>
         {
             if (fetchAll)
             {
                 await FetchAllRowsAsync(editor, connection.Profile, cursor, result, cancellationToken);
-                editor.Results.Feedback = result.Cursor?.IsOpen == true
-                    ? GridLimitFeedback(result)
-                    : $"All rows fetched · {result.Table.Rows.Count:N0} total";
+                editor.Results.Feedback = $"All rows fetched · {result.Table.Rows.Count:N0} total";
                 return;
             }
 
@@ -42,8 +36,7 @@ internal sealed class EditorResultCommands(QueryHistoryRecorder historyRecorder)
                 () => cursor.ReadPageAsync(fetchAll: false, cancellationToken), cancellationToken);
             int rows = next.Rows!.Rows.Count;
             editor.Results.AppendFetchedRows(result, next);
-            editor.Results.Feedback = result.CanFetchNext && !result.HasRoomForPage ? GridLimitFeedback(result) :
-                rows == 0 ? "No more rows." :
+            editor.Results.Feedback = rows == 0 ? "No more rows." :
                 $"Fetched {rows:N0} more · {result.Table.Rows.Count:N0} total" +
                 (next.ReachedRowLimit ? "" : " · end of results");
         }, (error, cancellationToken) =>
@@ -72,19 +65,16 @@ internal sealed class EditorResultCommands(QueryHistoryRecorder historyRecorder)
     {
         await history.RecordAsync(profile, result.Sql, async () =>
         {
-            while (cursor.IsOpen && result.HasRoomForPage)
+            while (cursor.IsOpen)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var batch = await cursor.ReadPageAsync(fetchAll: true, cancellationToken);
                 editor.Results.AppendFetchedRows(result, batch, refresh: false);
-                editor.Results.Feedback = $"Fetching up to the grid limit · {result.Table.Rows.Count:N0} fetched…";
+                editor.Results.Feedback = $"Fetching all rows · {result.Table.Rows.Count:N0} fetched…";
             }
             return result.Table.Rows.Count;
         }, cancellationToken);
     }
-
-    private static string GridLimitFeedback(QueryResultsViewModel.DisplayedResult result) =>
-        $"Grid limit reached · {result.Table.Rows.Count:N0} rows. Use Export full result to include remaining rows.";
 
     public static async IAsyncEnumerable<object?[]> ReadFullResultAsync(QueryResultsViewModel.DisplayedResult result,
         [EnumeratorCancellation] CancellationToken cancellationToken)

@@ -7,14 +7,27 @@ namespace SqlWorkbench.Results;
 
 internal static class ResultRows
 {
-    public static IReadOnlyDictionary<DataRowView, DataRowView> IndexPreviousRows(IReadOnlyList<DataRowView> rows)
+    public sealed class Order
     {
-        var previous = new Dictionary<DataRowView, DataRowView>(Math.Max(0, rows.Count - 1), ReferenceEqualityComparer.Instance);
-        for (int index = 1; index < rows.Count; index++)
+        private readonly IReadOnlyList<DataRowView> rows;
+        private readonly Dictionary<DataRowView, int> positions;
+
+        public Order(IReadOnlyList<DataRowView> rows)
         {
-            previous.Add(rows[index], rows[index - 1]);
+            this.rows = rows;
+            positions = new Dictionary<DataRowView, int>(rows.Count, ReferenceEqualityComparer.Instance);
+            for (int index = 0; index < rows.Count; index++)
+            {
+                positions.Add(rows[index], index);
+            }
         }
-        return previous;
+
+        public DataRowView? NeighborOf(DataRowView row, int offset)
+        {
+            return positions.TryGetValue(row, out int index) && index + offset >= 0 && index + offset < rows.Count
+                ? rows[index + offset]
+                : null;
+        }
     }
 
     public static bool ValuesDiffer(object? previous, object? current) =>

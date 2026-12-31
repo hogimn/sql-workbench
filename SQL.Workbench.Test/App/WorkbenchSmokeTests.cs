@@ -7,6 +7,7 @@ using SqlWorkbench;
 using SqlWorkbench.ViewModels;
 using SqlWorkbench.DatabaseProviders.QueryExecution.Queries;
 using CultureInfo = System.Globalization.CultureInfo;
+using System.ComponentModel;
 using System.Data;
 using System.IO;
 using System.Windows;
@@ -156,6 +157,87 @@ public sealed partial class WorkbenchSmokeTests
             pane.FocusVimGrid();
             Assert.Same(grid.Items[2], grid.CurrentCell.Item);
             Assert.Same(grid.Columns[1], grid.CurrentCell.Column);
+        }
+        finally
+        {
+            window.Close();
+        }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task DiffDetailsFollowTheSelectedRowAndShowOnlyChangedValues() => RunOnUiAsync(() =>
+    {
+        using var execution = new EditorExecutionState();
+        var pane = new QueryResultsPane(execution);
+        var window = new Window { Content = pane, Width = 1000, Height = 450, ShowInTaskbar = false, Opacity = 0 };
+        using var rows = new DataTable();
+        rows.Columns.Add("ID", typeof(int));
+        rows.Columns.Add("Stable", typeof(string));
+        rows.Columns.Add("Note", typeof(string));
+        rows.Rows.Add(1, "same", DBNull.Value);
+        rows.Rows.Add(2, "same", "");
+        rows.Rows.Add(3, "same", "reviewed");
+        try
+        {
+            window.Show();
+            pane.ShowQueryResult(new QueryResult(rows, false, null), "select");
+            window.UpdateLayout();
+            var grid = Assert.IsType<DataGrid>(pane.FindName("grid"));
+            var toggle = Assert.IsType<CheckBox>(pane.FindName("diffModeToggle"));
+            var details = Assert.IsType<DataGrid>(pane.FindName("diffDetailsGrid"));
+            var direction = Assert.IsType<ComboBox>(pane.FindName("diffDirection"));
+            var filter = Assert.IsType<TextBox>(pane.FindName("diffFilter"));
+            Assert.False(details.IsVisible);
+            toggle.IsChecked = true;
+            Assert.True(details.IsVisible);
+
+            pane.FocusVimGrid();
+            Assert.Collection(details.Items.Cast<QueryResultsPane.CellDifference>(),
+                id => Assert.Equal(new("ID", "1", "2"), id),
+                note => Assert.Equal(new("Note", "NULL", "\"\""), note));
+
+            pane.FocusDiffDetails();
+            Assert.True(pane.HasDiffDetailsFocus);
+            Assert.True(pane.HandleVimKey(Key.G, ModifierKeys.Shift));
+            Assert.Same(details.Items[1], details.CurrentCell.Item);
+            Assert.True(pane.HandleVimKey(Key.L, ModifierKeys.None));
+            Assert.Same(details.Columns[1], details.CurrentCell.Column);
+            Assert.True(pane.HandleVimKey(Key.L, ModifierKeys.None));
+            Assert.True(pane.HandleVimKey(Key.OemQuestion, ModifierKeys.None));
+            Assert.IsType<TextBox>(pane.FindName("vimSearchInput")).Text = "NULL";
+            Assert.True(pane.HandleVimKey(Key.Enter, ModifierKeys.None));
+            Assert.Same(details.Items[1], details.CurrentCell.Item);
+            Assert.Same(details.Columns[1], details.CurrentCell.Column);
+            pane.RememberVimCell();
+            pane.FocusVimGrid();
+            Assert.Same(grid.Items[0], grid.CurrentCell.Item);
+
+            pane.HandleVimKey(Key.J, ModifierKeys.None);
+            Assert.Equal(new QueryResultsPane.CellDifference("Note", "\"\"", "reviewed"), details.Items[1]);
+            direction.SelectedIndex = 1;
+            Assert.Equal("Row above", details.Columns[2].Header);
+            Assert.Equal(new QueryResultsPane.CellDifference("Note", "\"\"", "NULL"), details.Items[1]);
+            filter.Text = "note";
+            Assert.Single(details.Items);
+            filter.Text = "";
+            var detailsView = Assert.IsAssignableFrom<ICollectionView>(details.ItemsSource);
+            detailsView.SortDescriptions.Add(new SortDescription("Column", ListSortDirection.Descending));
+            Assert.Equal("Note", Assert.IsType<QueryResultsPane.CellDifference>(details.Items[0]).Column);
+            direction.SelectedIndex = 0;
+            Assert.Equal(new QueryResultsPane.CellDifference("Note", "\"\"", "reviewed"), details.Items[0]);
+            detailsView.SortDescriptions.Clear();
+            pane.HandleVimKey(Key.J, ModifierKeys.None);
+            Assert.Empty(details.Items);
+            Assert.Equal("The last visible row has no next row.",
+                Assert.IsType<TextBlock>(pane.FindName("diffDetailsStatus")).Text);
+            var viewModel = Assert.IsType<QueryResultsViewModel>(pane.DataContext);
+            viewModel.SortBy(0);
+            viewModel.SortBy(0);
+            grid.CurrentCell = new DataGridCellInfo(grid.Items[1], grid.Columns[0]);
+            Assert.Equal(new QueryResultsPane.CellDifference("Note", "\"\"", "NULL"), details.Items[1]);
+            toggle.IsChecked = false;
+            Assert.False(details.IsVisible);
         }
         finally
         {

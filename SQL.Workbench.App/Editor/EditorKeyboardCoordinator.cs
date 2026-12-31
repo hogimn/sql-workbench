@@ -85,6 +85,15 @@ internal sealed class EditorKeyboardCoordinator(
         {
             editor!.Results.FocusVimGrid();
         }
+        else if (canLeaveResults && !editor!.Results.HasDiffDetailsFocus && key is (Key.J or Key.Down or Key.L or Key.Right))
+        {
+            editor.Results.FocusDiffDetails();
+        }
+        else if (canLeaveResults && editor!.Results.HasDiffDetailsFocus && key is (Key.K or Key.Up or Key.H or Key.Left))
+        {
+            editor.Results.RememberVimCell();
+            editor.Results.FocusVimGrid();
+        }
         else if (canLeaveResults && key is (Key.K or Key.Up))
         {
             editor!.Results.RememberVimCell();

@@ -57,11 +57,63 @@
         </WrapPanel>
     </DockPanel>
 
-    <DataGrid x:Name="grid" Grid.Row="2" ItemsSource="{Binding VisibleRows}" Sorting="SortResults"
+    <DockPanel Grid.Row="2">
+        <Border x:Name="diffDetailsPane" DockPanel.Dock="Right" Width="360" Margin="8,0,0,0"
+                Padding="10" Background="{DynamicResource WorkbenchSurface}"
+                BorderBrush="{DynamicResource WorkbenchBorder}" BorderThickness="1" CornerRadius="5"
+                Visibility="Collapsed">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                    <DockPanel Margin="0,0,0,4">
+                        <Label Content="Compare with" Target="{Binding ElementName=diffDirection}" Padding="0"
+                               Margin="0,0,8,0" VerticalAlignment="Center"/>
+                        <ComboBox x:Name="diffDirection" SelectedIndex="0" AutomationProperties.Name="Comparison direction">
+                            <ComboBoxItem Content="Row below"/>
+                            <ComboBoxItem Content="Row above"/>
+                        </ComboBox>
+                    </DockPanel>
+                    <DockPanel>
+                        <ui:Button DockPanel.Dock="Right" Content="Export Excel…" Margin="6,0,0,0"
+                                   IsEnabled="{Binding HasItems, ElementName=diffDetailsGrid}" Click="ExportDiffDetails"
+                                   ToolTip="Save the filtered comparison in the current sort order."/>
+                        <Label Content="Filter" Target="{Binding ElementName=diffFilter}" Padding="0"
+                               Margin="0,0,8,0" VerticalAlignment="Center"/>
+                        <TextBox x:Name="diffFilter" MinHeight="28" AutomationProperties.Name="Filter changed columns"
+                                 ToolTip="Filter the comparison by column name or value."/>
+                    </DockPanel>
+                    <TextBlock x:Name="diffDetailsStatus" Margin="0,3,0,0" TextWrapping="Wrap"
+                               Foreground="{DynamicResource WorkbenchMutedText}" AutomationProperties.LiveSetting="Polite"/>
+                </StackPanel>
+                <DataGrid x:Name="diffDetailsGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                          CanUserAddRows="False" HeadersVisibility="Column" PreviewTextInput="HandleVimCharacter"
+                          SelectionUnit="CellOrRowHeader" ClipboardCopyMode="IncludeHeader"
+                          EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                          AutomationProperties.Name="Differences between the selected row and the comparison row">
+                    <DataGrid.Resources>
+                        <Style x:Key="WrappedDiffValue" TargetType="TextBlock">
+                            <Setter Property="TextWrapping" Value="Wrap"/>
+                            <Setter Property="Margin" Value="5,3"/>
+                        </Style>
+                    </DataGrid.Resources>
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Column" Binding="{Binding Column}" SortMemberPath="Column" Width="*"
+                                            ElementStyle="{StaticResource WrappedDiffValue}"/>
+                        <DataGridTextColumn Header="Selected row" Binding="{Binding Selected}" SortMemberPath="Selected" Width="*"
+                                            ElementStyle="{StaticResource WrappedDiffValue}"/>
+                        <DataGridTextColumn x:Name="diffNeighborColumn" Header="Row below" Binding="{Binding Compared}"
+                                            SortMemberPath="Compared" Width="*"
+                                            ElementStyle="{StaticResource WrappedDiffValue}"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+        </Border>
+        <DataGrid x:Name="grid" ItemsSource="{Binding VisibleRows}" Sorting="SortResults"
+              CurrentCellChanged="UpdateDiffDetailsFromCell" SelectionChanged="UpdateDiffDetailsFromRow"
               PreviewTextInput="HandleVimCharacter"
               AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
               EnableRowVirtualization="True" EnableColumnVirtualization="True"
               SelectionUnit="CellOrRowHeader" ClipboardCopyMode="IncludeHeader"/>
+    </DockPanel>
     <TextBlock Grid.Row="2" Text="{Binding EmptyResultMessage}"
                Visibility="{Binding HasNoResult, Converter={StaticResource BooleanVisibility}}"
                HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"

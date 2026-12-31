@@ -27,13 +27,22 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
     public QueryResultsPane(EditorExecutionState executionState)
     {
         viewModel = new QueryResultsViewModel(executionState);
+        diffDetailsView = new ListCollectionView(diffDifferences);
         InitializeComponent();
         DataContext = viewModel;
+        diffDetailsView.Filter = MatchesDiffFilter;
+        diffDetailsGrid.ItemsSource = diffDetailsView;
+        diffDirection.SelectionChanged += (_, _) => UpdateDiffDetails();
+        diffFilter.TextChanged += (_, _) => diffDetailsView.Refresh();
         viewModel.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(QueryResultsViewModel.DiffColumnOrdinals))
             {
                 UpdateColumnVisibility();
+            }
+            if (args.PropertyName == nameof(QueryResultsViewModel.DiffRowOrder))
+            {
+                UpdateDiffDetails();
             }
         };
     }
@@ -87,12 +96,10 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
 
     private void RenderResult()
     {
+        diffTargetRow = null;
         CloseVimSearch();
-        vimSearchTerm = "";
-        lastVimCell = default;
-        ResetVimMotion();
-        vimJumps.Clear();
-        vimJumpIndex = -1;
+        resultVim.ClearResult();
+        diffVim.ClearResult();
         grid.Columns.Clear();
         resultColumns.Clear();
         sortColumn = null;
@@ -119,6 +126,7 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
         }
 
         UpdateColumnVisibility();
+        UpdateDiffDetails();
     }
 
     private void UpdateColumnVisibility()
@@ -136,7 +144,7 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
     {
         var comparison = new MultiBinding { Converter = new ChangedCellConverter(ordinal) };
         comparison.Bindings.Add(new Binding());
-        comparison.Bindings.Add(new Binding("DataContext.PreviousRows")
+        comparison.Bindings.Add(new Binding("DataContext.DiffRowOrder")
         {
             RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor, typeof(DataGrid), 1)
         });
@@ -153,8 +161,8 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
     {
         public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture) =>
             values[0] is DataRowView row &&
-            values[1] is IReadOnlyDictionary<DataRowView, DataRowView> previousRows &&
-            previousRows.TryGetValue(row, out var previous) &&
+            values[1] is ResultRows.Order order &&
+            order.NeighborOf(row, -1) is { } previous &&
             ResultRows.ValuesDiffer(previous[ordinal], row[ordinal]);
 
         public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>

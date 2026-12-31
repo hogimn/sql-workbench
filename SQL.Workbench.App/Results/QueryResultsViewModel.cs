@@ -20,7 +20,7 @@ internal sealed class QueryResultsViewModel : ViewModelBase
     public DisplayedResult? ActiveResult { get; private set; }
     public DataTable? Table => ActiveResult?.Table;
     public IReadOnlyList<DataRowView> VisibleRows { get; private set; } = [];
-    public IReadOnlyDictionary<DataRowView, DataRowView>? PreviousRows { get; private set; }
+    public ResultRows.Order? DiffRowOrder { get; private set; }
     public IReadOnlySet<int>? DiffColumnOrdinals { get; private set; }
     public bool DiffMode
     {
@@ -29,7 +29,7 @@ internal sealed class QueryResultsViewModel : ViewModelBase
         {
             if (Set(ref diffMode, value))
             {
-                RefreshPreviousRows();
+                RefreshDiffRows();
             }
         }
     }
@@ -213,15 +213,15 @@ internal sealed class QueryResultsViewModel : ViewModelBase
         VisibleRows = Table == null
             ? []
             : ResultRows.Query(Table.DefaultView, Filter, sortColumn, sortDirection);
-        RefreshPreviousRows();
+        RefreshDiffRows();
         Raise(nameof(VisibleRows));
         RefreshControls();
     }
 
-    private void RefreshPreviousRows()
+    private void RefreshDiffRows()
     {
-        PreviousRows = DiffMode ? ResultRows.IndexPreviousRows(VisibleRows) : null;
-        Raise(nameof(PreviousRows));
+        DiffRowOrder = DiffMode ? new ResultRows.Order(VisibleRows) : null;
+        Raise(nameof(DiffRowOrder));
         RefreshDiffColumns();
     }
 

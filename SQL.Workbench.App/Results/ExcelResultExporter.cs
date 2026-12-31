@@ -4,11 +4,19 @@ using System.IO.Packaging;
 using System.Text.RegularExpressions;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Spreadsheet;
+using Microsoft.Win32;
 
 namespace SqlWorkbench;
 
 internal static partial class ExcelResultExporter
 {
+    public static SaveFileDialog CreateSaveDialog(string fileName) => new()
+    {
+        Filter = "Excel workbook (*.xlsx)|*.xlsx",
+        DefaultExt = ".xlsx",
+        FileName = fileName
+    };
+
     private const int MaxWorksheetRows = 1_048_576;
     private const int MaxWorksheetColumns = 16_384;
     private const int MaxCellTextLength = 32_767;

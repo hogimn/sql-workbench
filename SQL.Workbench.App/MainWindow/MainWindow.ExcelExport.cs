@@ -1,5 +1,4 @@
 using System.Data;
-using Microsoft.Win32;
 
 namespace SqlWorkbench;
 
@@ -12,12 +11,7 @@ public partial class MainWindow
         {
             return;
         }
-        var dialog = new SaveFileDialog
-        {
-            Filter = "Excel workbook (*.xlsx)|*.xlsx",
-            DefaultExt = ".xlsx",
-            FileName = "query-results.xlsx"
-        };
+        var dialog = ExcelResultExporter.CreateSaveDialog("query-results.xlsx");
         if (dialog.ShowDialog(this) != true)
         {
             return;

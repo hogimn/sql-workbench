@@ -8,6 +8,7 @@
         mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:MainWindowViewModel, IsDesignTimeCreatable=False}"
         ExtendsContentIntoTitleBar="True"
         Title="SQL Workbench" Width="1250" Height="800" MinWidth="940" MinHeight="610"
+        Icon="/sql-workbench;component/Assets/App.ico"
         Background="{DynamicResource WorkbenchCanvas}" Foreground="{DynamicResource WorkbenchText}" FontFamily="Segoe UI" FontSize="13"
         Closing="WindowClosing" PreviewKeyDown="WindowKeyDown">
     <ui:FluentWindow.Resources>
@@ -23,8 +24,11 @@
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <ui:TitleBar Title="{Binding Title, RelativeSource={RelativeSource AncestorType=ui:FluentWindow}}"
-                     Icon="{ui:SymbolIcon Database24}"/>
+        <ui:TitleBar Title="{Binding Title, RelativeSource={RelativeSource AncestorType=ui:FluentWindow}}">
+            <ui:TitleBar.Icon>
+                <ui:ImageIcon Source="/sql-workbench;component/Assets/App.ico" />
+            </ui:TitleBar.Icon>
+        </ui:TitleBar>
         <Border Grid.Row="1" Background="{DynamicResource WorkbenchSurface}"
                 BorderBrush="{DynamicResource WorkbenchBorder}" BorderThickness="0,1,0,1" Padding="14,8">
             <DockPanel>

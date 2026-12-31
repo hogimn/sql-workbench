@@ -1,17 +1,62 @@
 # SQL Workbench
 
-SQL Workbench is one WPF application in a single repository.
+[![MIT License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![.NET 10](https://img.shields.io/badge/.NET-10-512BD4.svg)](#getting-started)
+[![Windows desktop](https://img.shields.io/badge/Platform-Windows-0078D4.svg)](#getting-started)
+[![Tests](https://github.com/hogimn/sql-workbench/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/hogimn/sql-workbench/actions/workflows/tests.yml)
+
+<img src="docs/app-icon.png" alt="SQL Workbench app icon" width="96" height="96">
+
+SQL Workbench is a Windows desktop SQL client. Use it to browse a database schema, write and run queries across editor tabs, inspect execution plans, and export results to Excel. Each tab can use its own connection profile, so you can work across databases in one window.
+
+**Supported databases** — Oracle and Microsoft SQL Server.
+
+![SQL Workbench showing the database explorer, tabbed SQL editor, and department summary result grid](docs/screenshots/query-workspace.png)
+
+The app's query workspace showing a demo connection, sample schema objects, and example query results.
+
+## What you can do
+
+- **Browse schemas.** Find tables and views, preview data, and inspect columns, constraints, and indexes.
+- **Write and run SQL.** Open and save SQL scripts, format statements for your database, and use schema-aware completion for columns and foreign-key joins. Run a selection or the statement at the cursor with **Ctrl+Enter**, or run the editor as a script with **Alt+X**.
+- **Review results and plans.** Sort and filter the result grid, fetch additional rows, and export to Excel. Inspect an estimated plan or run a query with statistics to see its actual plan.
+- **Manage sessions and saved work.** Save connection profiles and favorite statements, revisit query history, and resume editor tabs from the saved workspace. Use **Commit** or **Rollback** on the tab that made the changes.
+
+## Getting started
+
+Build and run from the repository root with the Windows .NET 10 SDK.
+
+```powershell
+dotnet build SQL.Workbench.slnx
+dotnet run --project SQL.Workbench.App
+```
+
+Open **Manage connections…** to add a connection profile, then select it from **Tab connection** in a SQL tab. The [local database fixtures](test-data/README.md) provide sample data for trying the app locally.
+
+## Using the workbench
+
+With the SQL editor focused, use **F7** for an estimated execution plan. Use **Run with stats** or **Ctrl+Shift+Enter** for an actual execution plan. Plan commands can require database-specific permissions and have restrictions on eligible statements.
+
+SQL completion suggests columns for table aliases and common table expressions and can suggest join predicates from foreign keys.
+
+The grid holds up to 10,000 fetched rows per result. **Export Excel** saves the visible rows in the current sort order. When the result has an open cursor, **Export full result** writes the already fetched rows and the remaining cursor pages in query order, ignoring the grid filter and sort. It uses up the open cursor. To fetch more rows in the grid after exporting, run the query again.
+
+**Run with stats** collects statistics for the full query and shows up to 10,000 rows. Run the query without statistics to export a larger result.
+
+Workspace files without a `schemaVersion` are migrated when read and saved with version 1. A damaged workspace or an unsupported version can be preserved while saving the current session as a separate recovery copy.
+
+## Repository structure
 
 | Directory | Responsibility |
 | --- | --- |
 | `SQL.Workbench.App` | WPF screens, editor integration, Windows credential storage, and Excel export |
-| `SQL.Workbench.QueryEditing` | SQL formatting, parsing, and completion rules for Oracle and SQL Server |
+| `SQL.Workbench.QueryEditing` | SQL formatting, parsing, and completion rules by SQL dialect |
 | `SQL.Workbench.QueryContracts` | Statement and database object types and built-in provider IDs shared by editing and database access |
 | `SQL.Workbench.Workspace` | Workspace snapshots, saved profiles, favorites, and execution history |
-| `SQL.Workbench.DatabaseProviders` | Standalone provider API, shared execution types, Oracle and SQL Server access, plans, and provider discovery |
+| `SQL.Workbench.DatabaseProviders` | Standalone provider API, shared execution types, database access, plans, and provider discovery |
 | `SQL.Workbench.Test/App` | WPF behavior, tab and connection flows, and Excel export |
 | `SQL.Workbench.Test/QueryEditing` | SQL formatting, dialect parsing, and completion behavior |
-| `SQL.Workbench.Test/DatabaseProviders` | Oracle and SQL Server connections, query execution, metadata, plans, and shared result paging |
+| `SQL.Workbench.Test/DatabaseProviders` | database connections, query execution, metadata, plans, and shared result paging |
 | `SQL.Workbench.Test/Workspace` | Workspace snapshots, recovery files, and query history |
 
 ## Project references
@@ -27,7 +72,7 @@ flowchart LR
     DatabaseProviders --> QueryContracts
 ```
 
-The app composes the provider catalog and the SQL dialect catalog. DatabaseProviders owns the provider API, query execution, and Oracle and SQL Server database access. Its public methods use `DatabaseConnectionSettings`, which the app maps from its saved Workspace `Profile`. QueryEditing and DatabaseProviders both reference QueryContracts, which has no package dependencies. The shared types retain their original namespaces, and DatabaseProviders forwards those types to QueryContracts for existing consumers.
+The app composes the provider catalog and the SQL dialect catalog. DatabaseProviders owns the provider API, query execution, and database access. Its public methods use `DatabaseConnectionSettings`, which the app maps from its saved Workspace `Profile`. QueryEditing and DatabaseProviders both reference QueryContracts, which has no package dependencies. The shared types retain their original namespaces, and DatabaseProviders forwards those types to QueryContracts for existing consumers.
 
 The provider catalog discovers concrete `IDatabaseProvider` implementations in its own assembly. The connection dialog reads provider supplied connection fields. The app resolves the matching `ISqlDialect` separately through `SqlDialectCatalog`. To add a database, implement its connection, session, metadata, and plan support in DatabaseProviders, add its dialect and parser under QueryEditing, add the driver's package reference to DatabaseProviders, and add tests for both layers. Both catalogs discover implementations in their own assemblies. Keep provider IDs stable and use the same ID in the dialect. Credentials use the shared password field and password store; provider options are stored as generic profile values.
 
@@ -55,29 +100,8 @@ Feature screens and their ViewModels are grouped together. The `MainWindow` fold
 
 1. [MainWindow.KeyboardShortcuts.cs](SQL.Workbench.App/MainWindow/MainWindow.KeyboardShortcuts.cs) forwards key events to [EditorKeyboardCoordinator.cs](SQL.Workbench.App/Editor/EditorKeyboardCoordinator.cs), which handles Ctrl+Enter for the active tab and connects its saved profile if needed.
 2. [QueryRunCommands.cs](SQL.Workbench.App/Queries/QueryRunCommands.cs) prepares the SQL from the selection or caret position and prompts for any bind parameters. [EditorExecutionState.cs](SQL.Workbench.App/Connections/EditorExecutionState.cs) owns the tab's session and cancellation state.
-3. [SqlExecutionService.cs](SQL.Workbench.App/Queries/SqlExecutionService.cs) calls `IQuerySession.ExecuteAsync`. The Oracle or SQL Server session sends the command to the database and returns a result. [QueryResultsPane.xaml.cs](SQL.Workbench.App/Results/QueryResultsPane.xaml.cs) displays the rows and exposes paging when a cursor is available.
+3. [SqlExecutionService.cs](SQL.Workbench.App/Queries/SqlExecutionService.cs) calls `IQuerySession.ExecuteAsync`. The provider session sends the command to the database and returns a result. [QueryResultsPane.xaml.cs](SQL.Workbench.App/Results/QueryResultsPane.xaml.cs) displays the rows and exposes paging when a cursor is available.
 
 F7 uses [ExecutionPlanCommands.cs](SQL.Workbench.App/Plans/ExecutionPlanCommands.cs) to request an estimated plan. `ExecutionPlanViewModel` and `ExecutionPlanWindow` display it.
 
-## Using the workbench
-
-Choose **Oracle** or **SQL Server** when adding a connection. SQL Server supports SQL username and password, T-SQL formatting and completion, `@parameter` prompts, `GO` batches, table and view browsing, columns, constraints and indexes, result paging, and commit and rollback. For each SQL Server command, the grid displays the initial result set if it has columns.
-
-With the SQL editor focused, use **F7** for an estimated execution plan. Use **Run with stats** or **Ctrl+Shift+Enter** for an actual execution plan on either database. SQL Server plan commands accept one SELECT query without INTO. Estimated plans require a query without external parameters, and SQL Server requires SHOWPLAN permission on the referenced databases.
-
-Both providers suggest columns for table aliases and common table expressions and can suggest join predicates from foreign keys.
-
-The grid holds up to 10,000 fetched rows per result. **Export Excel** saves the visible rows in the current sort order. When the result has an open cursor, **Export full result** writes the already fetched rows and the remaining cursor pages in query order, ignoring the grid filter and sort. It uses up the open cursor. To fetch more rows in the grid after exporting, run the query again.
-
-**Run with stats** collects statistics for the full query and shows up to 10,000 rows. Run the query without statistics to export a larger result.
-
-Workspace files without a `schemaVersion` are migrated when read and saved with version 1. A damaged workspace or an unsupported version can be preserved while saving the current session as a separate recovery copy.
-
-Build and run from the repository root with the Windows .NET 10 SDK.
-
-```powershell
-dotnet build SQL.Workbench.slnx
-dotnet run --project SQL.Workbench.App
-```
-
-See the [local database fixtures](test-data/README.md) and [regression check commands](SQL.Workbench.Test/README.md).
+See the [regression check commands](SQL.Workbench.Test/README.md).

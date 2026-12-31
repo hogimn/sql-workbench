@@ -5,12 +5,14 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <UseWPF>true</UseWPF>
     <AssemblyName>sql-workbench</AssemblyName>
+    <ApplicationIcon>Assets/App.ico</ApplicationIcon>
     <RootNamespace>SqlWorkbench</RootNamespace>
     <Product>SQL Workbench</Product>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <Resource Include="Assets/App.ico" />
     <ProjectReference Include="../SQL.Workbench.QueryEditing/SQL.Workbench.QueryEditing.csproj" />
     <ProjectReference Include="../SQL.Workbench.Workspace/SQL.Workbench.Workspace.csproj" />
     <ProjectReference Include="../SQL.Workbench.DatabaseProviders/SQL.Workbench.DatabaseProviders.csproj" />

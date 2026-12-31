@@ -43,7 +43,7 @@
             </StackPanel>
             <CheckBox x:Name="diffModeToggle" Content="Diff mode" IsChecked="{Binding DiffMode}"
                       VerticalAlignment="Center" Margin="0,4,12,4"
-                      ToolTip="Highlight cells that differ from the previous visible row in the current sort and filter order."/>
+                      ToolTip="Highlight cells that differ from the visible row above or below, depending on the comparison direction."/>
             <CheckBox x:Name="changedColumnsToggle" Content="Changed columns only"
                       IsChecked="{Binding ChangedColumnsOnly}"
                       Visibility="{Binding DiffMode, Converter={StaticResource BooleanVisibility}}"

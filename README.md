@@ -43,7 +43,7 @@ With the SQL editor focused, use **F7** for an estimated execution plan. Use **R
 
 SQL completion suggests columns for table aliases and common table expressions and can suggest join predicates from foreign keys.
 
-Turn on **Diff mode** in the result grid to highlight cells whose values differ from the previous visible row. Comparisons follow the current sort and filter order. **Changed columns only** keeps the first column for context and hides columns with no differences. Clear it to see all columns.
+Turn on **Diff mode** in the result grid to highlight cells whose values differ from the visible row below. Choose **Row above** to change the comparison direction in both grids. Comparisons follow the current sort and filter order. **Changed columns only** keeps the first column for context and hides columns with no differences. Clear it to see all columns.
 
 The comparison grid shows changed columns side by side for the selected row and the visible row below it. Choose **Row above** to compare in the other direction. Filter by column name or value, sort by clicking a column header, and copy cells or export the visible comparison to Excel. In Vim mode, use **Ctrl+W**, then **J**, **↓**, **L**, or **→** from the result grid to enter the comparison. Both grids support the Vim keys below. Press **Ctrl+W** followed by **K**, **↑**, **H**, or **←** to return to the results.
 

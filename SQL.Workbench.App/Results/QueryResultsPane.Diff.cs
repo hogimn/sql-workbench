@@ -42,7 +42,7 @@ internal sealed partial class QueryResultsPane
         }
 
         diffDetailsPane.Visibility = Visibility.Visible;
-        bool compareAbove = diffDirection.SelectedIndex == 1;
+        bool compareAbove = viewModel.CompareAbove;
         diffNeighborColumn.Header = compareAbove ? "Row above" : "Row below";
         var row = diffTargetRow;
         if (row == null || order.NeighborOf(row, compareAbove ? -1 : 1) is not { } neighbor)

@@ -14,6 +14,7 @@ internal sealed class QueryResultsViewModel : ViewModelBase
     private ListSortDirection sortDirection = ListSortDirection.Ascending;
     private bool isConnected;
     private bool diffMode;
+    private bool compareAbove;
     private bool changedColumnsOnly = true;
     private string feedback = "";
 
@@ -21,6 +22,11 @@ internal sealed class QueryResultsViewModel : ViewModelBase
     public DataTable? Table => ActiveResult?.Table;
     public IReadOnlyList<DataRowView> VisibleRows { get; private set; } = [];
     public ResultRows.Order? DiffRowOrder { get; private set; }
+    public bool CompareAbove
+    {
+        get => compareAbove;
+        set => Set(ref compareAbove, value);
+    }
     public IReadOnlySet<int>? DiffColumnOrdinals { get; private set; }
     public bool DiffMode
     {

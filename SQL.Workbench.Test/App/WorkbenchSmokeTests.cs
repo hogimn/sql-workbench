@@ -291,7 +291,7 @@ public sealed partial class WorkbenchSmokeTests
     });
 
     [Fact]
-    public Task DiffModeHighlightsChangedCellsAgainstThePreviousVisibleRow() => RunOnUiAsync(() =>
+    public Task DiffModeHighlightsChangedCellsInTheSelectedDirection() => RunOnUiAsync(() =>
     {
         using var execution = new EditorExecutionState();
         var pane = new QueryResultsPane(execution);
@@ -312,15 +312,23 @@ public sealed partial class WorkbenchSmokeTests
             var filter = Assert.IsType<TextBox>(pane.FindName("resultFilter"));
             var toggle = Assert.IsType<CheckBox>(pane.FindName("diffModeToggle"));
             var changedColumns = Assert.IsType<CheckBox>(pane.FindName("changedColumnsToggle"));
+            var direction = Assert.IsType<ComboBox>(pane.FindName("diffDirection"));
             var viewModel = Assert.IsType<QueryResultsViewModel>(pane.DataContext);
             toggle.IsChecked = true;
             window.UpdateLayout();
 
-            Assert.Equal(FontWeights.Normal, CellWeight(0, 0));
+            Assert.Equal(FontWeights.Bold, CellWeight(0, 0));
             Assert.Equal(FontWeights.Bold, CellWeight(1, 0));
             Assert.Equal(Visibility.Collapsed, grid.Columns[1].Visibility);
+            Assert.Equal(FontWeights.Bold, CellWeight(1, 2));
+            Assert.Equal(FontWeights.Normal, CellWeight(2, 2));
+
+            direction.SelectedIndex = 1;
+            Assert.Equal(FontWeights.Normal, CellWeight(0, 0));
             Assert.Equal(FontWeights.Normal, CellWeight(1, 2));
             Assert.Equal(FontWeights.Bold, CellWeight(2, 2));
+            direction.SelectedIndex = 0;
+            Assert.Equal(FontWeights.Bold, CellWeight(1, 2));
 
             changedColumns.IsChecked = false;
             Assert.Equal(Visibility.Visible, grid.Columns[1].Visibility);
@@ -328,8 +336,8 @@ public sealed partial class WorkbenchSmokeTests
             viewModel.SortBy(2);
             viewModel.SortBy(2);
             window.UpdateLayout();
-            Assert.Equal(FontWeights.Normal, CellWeight(0, 2));
-            Assert.Equal(FontWeights.Bold, CellWeight(1, 2));
+            Assert.Equal(FontWeights.Bold, CellWeight(0, 2));
+            Assert.Equal(FontWeights.Normal, CellWeight(1, 2));
             Assert.Equal(FontWeights.Normal, CellWeight(2, 2));
 
             filter.Text = "other";

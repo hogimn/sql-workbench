@@ -32,7 +32,7 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
         DataContext = viewModel;
         diffDetailsView.Filter = MatchesDiffFilter;
         diffDetailsGrid.ItemsSource = diffDetailsView;
-        diffDirection.SelectionChanged += (_, _) => UpdateDiffDetails();
+        diffDirection.SelectionChanged += (_, _) => viewModel.CompareAbove = diffDirection.SelectedIndex == 1;
         diffFilter.TextChanged += (_, _) => diffDetailsView.Refresh();
         viewModel.PropertyChanged += (_, args) =>
         {
@@ -40,7 +40,7 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
             {
                 UpdateColumnVisibility();
             }
-            if (args.PropertyName == nameof(QueryResultsViewModel.DiffRowOrder))
+            if (args.PropertyName is nameof(QueryResultsViewModel.DiffRowOrder) or nameof(QueryResultsViewModel.CompareAbove))
             {
                 UpdateDiffDetails();
             }
@@ -156,10 +156,8 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
     {
         var comparison = new MultiBinding { Converter = new ChangedCellConverter(ordinal) };
         comparison.Bindings.Add(new Binding());
-        comparison.Bindings.Add(new Binding("DataContext.DiffRowOrder")
-        {
-            RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor, typeof(DataGrid), 1)
-        });
+        comparison.Bindings.Add(new Binding(nameof(QueryResultsViewModel.DiffRowOrder)) { Source = viewModel });
+        comparison.Bindings.Add(new Binding(nameof(QueryResultsViewModel.CompareAbove)) { Source = viewModel });
 
         var trigger = new DataTrigger { Binding = comparison, Value = true };
         trigger.Setters.Add(new Setter(Control.BackgroundProperty, new DynamicResourceExtension("WorkbenchSelection")));
@@ -174,8 +172,9 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
         public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture) =>
             values[0] is DataRowView row &&
             values[1] is ResultRows.Order order &&
-            order.NeighborOf(row, -1) is { } previous &&
-            ResultRows.ValuesDiffer(previous[ordinal], row[ordinal]);
+            values[2] is bool compareAbove &&
+            order.NeighborOf(row, compareAbove ? -1 : 1) is { } neighbor &&
+            ResultRows.ValuesDiffer(row[ordinal], neighbor[ordinal]);
 
         public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>
             throw new NotSupportedException();

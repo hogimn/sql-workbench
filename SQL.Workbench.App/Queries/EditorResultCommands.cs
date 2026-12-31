@@ -1,6 +1,3 @@
-using System.Data;
-using System.Runtime.CompilerServices;
-
 namespace SqlWorkbench.Queries;
 
 internal sealed class EditorResultCommands(QueryHistoryRecorder historyRecorder)
@@ -74,41 +71,5 @@ internal sealed class EditorResultCommands(QueryHistoryRecorder historyRecorder)
             }
             return result.Table.Rows.Count;
         }, cancellationToken);
-    }
-
-    public static async IAsyncEnumerable<object?[]> ReadFullResultAsync(QueryResultsViewModel.DisplayedResult result,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        foreach (DataRow row in result.Table.Rows)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            yield return row.ItemArray;
-        }
-
-        if (result.Cursor is not { IsOpen: true } cursor)
-        {
-            yield break;
-        }
-        try
-        {
-            while (cursor.IsOpen)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var page = await cursor.ReadPageAsync(fetchAll: true, cancellationToken).ConfigureAwait(false);
-                using var rows = page.Rows ?? throw new InvalidOperationException("The database returned no rows.");
-                foreach (DataRow row in rows.Rows)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    yield return row.ItemArray;
-                }
-            }
-        }
-        finally
-        {
-            if (cursor.IsOpen)
-            {
-                cursor.Cancel();
-            }
-        }
     }
 }

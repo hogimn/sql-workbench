@@ -191,7 +191,6 @@ internal sealed class EditorTab : IConnectionTab, IQueryExecutionTab
     private void BindResultCommands(EditorTabViewModel viewModel)
     {
         Bind(Results.Export, System.Windows.Controls.Primitives.ButtonBase.CommandProperty, nameof(EditorTabViewModel.ExportCommand));
-        Bind(Results.ExportFull, System.Windows.Controls.Primitives.ButtonBase.CommandProperty, nameof(EditorTabViewModel.ExportFullCommand));
         Bind(Results.FetchNext, System.Windows.Controls.Primitives.ButtonBase.CommandProperty, nameof(EditorTabViewModel.FetchNextCommand));
         Bind(Results.FetchAll, System.Windows.Controls.Primitives.ButtonBase.CommandProperty, nameof(EditorTabViewModel.FetchAllCommand));
 

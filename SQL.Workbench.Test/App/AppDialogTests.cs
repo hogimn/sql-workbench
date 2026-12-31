@@ -719,7 +719,6 @@ public sealed partial class WorkbenchSmokeTests
         public void Cancel() { }
         public Task FinishTransactionAsync(bool commit) => Task.CompletedTask;
         public Task ExportAsync() => Task.CompletedTask;
-        public Task ExportFullAsync() => Task.CompletedTask;
         public Task FetchNextAsync() => Task.CompletedTask;
         public Task FetchAllAsync() => Task.CompletedTask;
     }

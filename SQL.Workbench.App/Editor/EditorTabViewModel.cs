@@ -15,7 +15,6 @@ internal sealed class EditorTabViewModel : ViewModelBase
     public AsyncRelayCommand CommitCommand { get; }
     public AsyncRelayCommand RollbackCommand { get; }
     public AsyncRelayCommand ExportCommand { get; }
-    public AsyncRelayCommand ExportFullCommand { get; }
     public AsyncRelayCommand FetchNextCommand { get; }
     public AsyncRelayCommand FetchAllCommand { get; }
 
@@ -49,7 +48,6 @@ internal sealed class EditorTabViewModel : ViewModelBase
         CommitCommand = new AsyncRelayCommand(() => actions.FinishTransactionAsync(commit: true), () => CanFinishTransaction);
         RollbackCommand = new AsyncRelayCommand(() => actions.FinishTransactionAsync(commit: false), () => CanFinishTransaction);
         ExportCommand = new AsyncRelayCommand(actions.ExportAsync);
-        ExportFullCommand = new AsyncRelayCommand(actions.ExportFullAsync);
         FetchNextCommand = new AsyncRelayCommand(actions.FetchNextAsync);
         FetchAllCommand = new AsyncRelayCommand(actions.FetchAllAsync);
         database.Execution.Changed += Refresh;

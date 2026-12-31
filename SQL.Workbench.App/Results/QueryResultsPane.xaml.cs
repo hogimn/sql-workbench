@@ -15,7 +15,6 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
     private DataGridColumn? sortColumn;
 
     public Button Export => exportButton;
-    public Button ExportFull => exportFullButton;
     public Button FetchAll => fetchAllButton;
     public Button FetchNext => fetchNextButton;
     public DataTable? Table => viewModel.Table;

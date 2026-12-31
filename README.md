@@ -62,7 +62,7 @@ In Vim Normal mode, press **Ctrl+W**, then **J** or **↓** to focus the result 
 
 With either grid focused, use **Ctrl+plus** or **Ctrl+minus** to change the font size of both grids. The workspace saves the grid font size separately from the editor font size.
 
-Results load one page at a time. Use **Fetch next 200** to load another page or **Fetch all rows** to load the rest into the grid. **Export Excel** saves the visible rows in the current sort order. With an open cursor, **Export full result** streams all rows to Excel in query order, independent of the grid filter and sort. It closes the cursor, so run the query again to resume fetching in the grid.
+Results load one page at a time. Use **Fetch next 200** to load another page or **Fetch all rows** to load the rest into the grid. **Export Excel** saves the fetched rows that match the current filter, in the current sort order. To export every row, fetch all rows and clear the filter before exporting.
 
 **Run with stats** collects execution statistics and loads the full result into the grid.
 

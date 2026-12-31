@@ -76,10 +76,9 @@ internal sealed class QueryResultsViewModel : ViewModelBase
     public bool HasResult => Table != null;
     public bool HasNoResult => !HasResult;
     public string FetchNextLabel => $"Fetch next {QueryResult.PageSize}";
-    public bool CanExportFull => ActiveResult?.CanFetchNext == true
+    public bool CanFetchNext => ActiveResult?.CanFetchNext == true
         && executionState.Session != null
         && !executionState.IsBusy;
-    public bool CanFetchNext => CanExportFull;
     public bool CanExport => VisibleRows.Count > 0 && !executionState.IsBusy;
     public bool CanEditFilter => Table != null && !executionState.IsRunning;
     public bool HasFilter => Filter.Length > 0;
@@ -252,7 +251,6 @@ internal sealed class QueryResultsViewModel : ViewModelBase
     private void RefreshControls()
     {
         Raise(nameof(CanFetchNext));
-        Raise(nameof(CanExportFull));
         Raise(nameof(CanExport));
         Raise(nameof(CanEditFilter));
         Raise(nameof(ResultCount));

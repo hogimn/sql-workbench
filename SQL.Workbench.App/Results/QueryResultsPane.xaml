@@ -28,9 +28,6 @@
                        IsEnabled="{Binding CanFetchNext}"/>
             <ui:Button x:Name="exportButton" Content="Export Excel…" IsEnabled="{Binding CanExport}"
                        ToolTip="Save visible rows in the current sort order as an Excel workbook."/>
-            <ui:Button x:Name="exportFullButton" Content="Export full result…" Margin="6,0,0,0"
-                       IsEnabled="{Binding CanExportFull}"
-                       ToolTip="Save all rows in query order, ignoring the grid filter and sort. Consumes the remaining rows from this execution."/>
         </StackPanel>
         <WrapPanel VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal" Margin="0,2,8,2">

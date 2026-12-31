@@ -6,7 +6,6 @@ using SqlWorkbench.DatabaseProviders.QueryExecution.Queries;
 using SqlWorkbench.Editor;
 using SqlWorkbench.Plans;
 using SqlWorkbench.Queries;
-using SqlWorkbench.Results;
 using SqlWorkbench.Workspace;
 using Xunit;
 
@@ -63,18 +62,8 @@ public sealed partial class WorkbenchSmokeTests
             Assert.Equal(20000, editor.Results.ActiveResult?.Table.Rows.Count);
             Assert.False(editor.Results.ActiveResult?.Cursor?.IsOpen);
 
-            await commands.RunAsync(editor, SqlRunMode.Statement);
-            var paged = Assert.IsType<QueryResultsViewModel.DisplayedResult>(editor.Results.ActiveResult);
-            Assert.True(paged.Cursor?.IsOpen);
-
-            int exported = 0;
-            await foreach (var row in EditorResultCommands.ReadFullResultAsync(paged, CancellationToken.None))
-            {
-                Assert.Equal((long)++exported, Assert.IsType<long>(row[0]));
-            }
-            Assert.Equal(20000, exported);
-            Assert.Equal(QueryResult.PageSize, paged.Table.Rows.Count);
-            Assert.False(paged.Cursor?.IsOpen);
+            Assert.Equal(Enumerable.Range(1, 20000).Select(value => (long)value),
+                editor.Results.VisibleRows.Select(row => Assert.IsType<long>(row[0])));
 
             actual.Close();
             await commands.RunAsync(editor, SqlRunMode.StatementWithStatistics);

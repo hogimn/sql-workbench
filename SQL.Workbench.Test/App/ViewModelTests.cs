@@ -620,7 +620,6 @@ public sealed class ViewModelTests
         public void Cancel() => Calls.Add("Cancel");
         public Task FinishTransactionAsync(bool commit) => Record(commit ? "Commit" : "Rollback");
         public Task ExportAsync() => Record("Export");
-        public Task ExportFullAsync() => Record("ExportFull");
         public Task FetchNextAsync() => Record("FetchNext");
         public Task FetchAllAsync() => Record("FetchAll");
 

@@ -24,6 +24,8 @@ jobs:
           dotnet-version: 10.0.x
       - name: Build solution
         run: dotnet build SQL.Workbench.slnx
+      - name: Verify formatting
+        run: dotnet format SQL.Workbench.slnx --verify-no-changes --no-restore
       - name: Start SQL Server LocalDB
         shell: pwsh
         run: |

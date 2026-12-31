@@ -90,6 +90,70 @@ public sealed partial class WorkbenchSmokeTests
     });
 
     [Fact]
+    public Task DiffModeHighlightsChangedCellsAgainstThePreviousVisibleRow() => RunOnUiAsync(() =>
+    {
+        using var execution = new EditorExecutionState();
+        var pane = new QueryResultsPane(execution);
+        var window = new Window { Content = pane, Width = 1000, Height = 450, ShowActivated = false, ShowInTaskbar = false, Opacity = 0 };
+        var rows = new DataTable();
+        rows.Columns.Add("Label", typeof(string));
+        rows.Columns.Add("Stable", typeof(string));
+        rows.Columns.Add("Amount", typeof(int));
+        rows.Rows.Add(DBNull.Value, "same", 10);
+        rows.Rows.Add("", "same", 10);
+        rows.Rows.Add("other", "same", 20);
+
+        try
+        {
+            window.Show();
+            pane.ShowQueryResult(new QueryResult(rows, false, null), "select");
+            var grid = Assert.IsType<DataGrid>(pane.FindName("grid"));
+            var filter = Assert.IsType<TextBox>(pane.FindName("resultFilter"));
+            var toggle = Assert.IsType<CheckBox>(pane.FindName("diffModeToggle"));
+            var changedColumns = Assert.IsType<CheckBox>(pane.FindName("changedColumnsToggle"));
+            var viewModel = Assert.IsType<QueryResultsViewModel>(pane.DataContext);
+            toggle.IsChecked = true;
+            window.UpdateLayout();
+
+            Assert.Equal(FontWeights.Normal, CellWeight(0, 0));
+            Assert.Equal(FontWeights.Bold, CellWeight(1, 0));
+            Assert.Equal(Visibility.Collapsed, grid.Columns[1].Visibility);
+            Assert.Equal(FontWeights.Normal, CellWeight(1, 2));
+            Assert.Equal(FontWeights.Bold, CellWeight(2, 2));
+
+            changedColumns.IsChecked = false;
+            Assert.Equal(Visibility.Visible, grid.Columns[1].Visibility);
+            changedColumns.IsChecked = true;
+            viewModel.SortBy(2);
+            viewModel.SortBy(2);
+            window.UpdateLayout();
+            Assert.Equal(FontWeights.Normal, CellWeight(0, 2));
+            Assert.Equal(FontWeights.Bold, CellWeight(1, 2));
+            Assert.Equal(FontWeights.Normal, CellWeight(2, 2));
+
+            filter.Text = "other";
+            window.UpdateLayout();
+            Assert.Single(grid.Items);
+            Assert.Equal(FontWeights.Normal, CellWeight(0, 0));
+            Assert.Equal(Visibility.Collapsed, grid.Columns[2].Visibility);
+
+            filter.Text = "";
+            toggle.IsChecked = false;
+            window.UpdateLayout();
+            Assert.Equal(Visibility.Visible, grid.Columns[1].Visibility);
+            Assert.Equal(FontWeights.Normal, CellWeight(1, 0));
+
+            FontWeight CellWeight(int row, int column) =>
+                Assert.IsType<TextBlock>(grid.Columns[column].GetCellContent(grid.Items[row])).FontWeight;
+        }
+        finally
+        {
+            window.Close();
+        }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task ResultFilterBindingRestoresEachStatementFilter() => RunOnUiAsync(async () =>
     {
         using var execution = new EditorExecutionState();

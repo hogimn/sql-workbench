@@ -43,6 +43,14 @@
                            IsEnabled="{Binding CanEditFilter}"
                            Visibility="{Binding HasFilter, Converter={StaticResource BooleanVisibility}}"/>
             </StackPanel>
+            <CheckBox x:Name="diffModeToggle" Content="Diff mode" IsChecked="{Binding DiffMode}"
+                      VerticalAlignment="Center" Margin="0,4,12,4"
+                      ToolTip="Highlight cells that differ from the previous visible row in the current sort and filter order."/>
+            <CheckBox x:Name="changedColumnsToggle" Content="Changed columns only"
+                      IsChecked="{Binding ChangedColumnsOnly}"
+                      Visibility="{Binding DiffMode, Converter={StaticResource BooleanVisibility}}"
+                      VerticalAlignment="Center" Margin="0,4,12,4"
+                      ToolTip="Keep the first column for context and show columns that changed between visible rows."/>
             <TextBlock Text="{Binding ResultCount}" VerticalAlignment="Center" Margin="0,4,8,4"
                        AutomationProperties.LiveSetting="Polite"/>
         </WrapPanel>

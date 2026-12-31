@@ -13,11 +13,37 @@ internal sealed class QueryResultsViewModel : ViewModelBase
     private int? sortColumn;
     private ListSortDirection sortDirection = ListSortDirection.Ascending;
     private bool isConnected;
+    private bool diffMode;
+    private bool changedColumnsOnly = true;
     private string feedback = "";
 
     public DisplayedResult? ActiveResult { get; private set; }
     public DataTable? Table => ActiveResult?.Table;
     public IReadOnlyList<DataRowView> VisibleRows { get; private set; } = [];
+    public IReadOnlyDictionary<DataRowView, DataRowView>? PreviousRows { get; private set; }
+    public IReadOnlySet<int>? DiffColumnOrdinals { get; private set; }
+    public bool DiffMode
+    {
+        get => diffMode;
+        set
+        {
+            if (Set(ref diffMode, value))
+            {
+                RefreshPreviousRows();
+            }
+        }
+    }
+    public bool ChangedColumnsOnly
+    {
+        get => changedColumnsOnly;
+        set
+        {
+            if (Set(ref changedColumnsOnly, value))
+            {
+                RefreshDiffColumns();
+            }
+        }
+    }
     public IReadOnlyList<DisplayedResult> ScriptResults => scriptResults;
     public int DroppedScriptResults { get; private set; }
     public bool IsConnected
@@ -187,8 +213,24 @@ internal sealed class QueryResultsViewModel : ViewModelBase
         VisibleRows = Table == null
             ? []
             : ResultRows.Query(Table.DefaultView, Filter, sortColumn, sortDirection);
+        RefreshPreviousRows();
         Raise(nameof(VisibleRows));
         RefreshControls();
+    }
+
+    private void RefreshPreviousRows()
+    {
+        PreviousRows = DiffMode ? ResultRows.IndexPreviousRows(VisibleRows) : null;
+        Raise(nameof(PreviousRows));
+        RefreshDiffColumns();
+    }
+
+    private void RefreshDiffColumns()
+    {
+        DiffColumnOrdinals = DiffMode && ChangedColumnsOnly && Table is { } table
+            ? ResultRows.FindDiffColumns(VisibleRows, table.Columns.Count)
+            : null;
+        Raise(nameof(DiffColumnOrdinals));
     }
 
     private void RefreshResult()

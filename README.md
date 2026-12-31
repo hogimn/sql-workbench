@@ -43,6 +43,8 @@ With the SQL editor focused, use **F7** for an estimated execution plan. Use **R
 
 SQL completion suggests columns for table aliases and common table expressions and can suggest join predicates from foreign keys.
 
+Turn on **Diff mode** in the result grid to highlight cells whose values differ from the previous visible row. Comparisons follow the current sort and filter order. **Changed columns only** keeps the first column for context and hides columns with no differences. Clear it to see all columns.
+
 Results load one page at a time. Use **Fetch next 200** to load another page or **Fetch all rows** to load the rest into the grid. **Export Excel** saves the visible rows in the current sort order. With an open cursor, **Export full result** streams all rows to Excel in query order, independent of the grid filter and sort. It closes the cursor, so run the query again to resume fetching in the grid.
 
 **Run with stats** collects execution statistics and loads the full result into the grid.

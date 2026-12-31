@@ -1,3 +1,4 @@
+using System.Collections;
 using System.ComponentModel;
 using System.Data;
 using System.Globalization;
@@ -6,6 +7,40 @@ namespace SqlWorkbench.Results;
 
 internal static class ResultRows
 {
+    public static IReadOnlyDictionary<DataRowView, DataRowView> IndexPreviousRows(IReadOnlyList<DataRowView> rows)
+    {
+        var previous = new Dictionary<DataRowView, DataRowView>(Math.Max(0, rows.Count - 1), ReferenceEqualityComparer.Instance);
+        for (int index = 1; index < rows.Count; index++)
+        {
+            previous.Add(rows[index], rows[index - 1]);
+        }
+        return previous;
+    }
+
+    public static bool ValuesDiffer(object? previous, object? current) =>
+        !StructuralComparisons.StructuralEqualityComparer.Equals(previous, current);
+
+    public static IReadOnlySet<int> FindDiffColumns(IReadOnlyList<DataRowView> rows, int columnCount)
+    {
+        var visible = new HashSet<int>();
+        if (columnCount > 0)
+        {
+            visible.Add(0); // Keep the first result column for row context.
+        }
+        for (int column = 1; column < columnCount; column++)
+        {
+            for (int index = 1; index < rows.Count; index++)
+            {
+                if (ValuesDiffer(rows[index - 1][column], rows[index][column]))
+                {
+                    visible.Add(column);
+                    break;
+                }
+            }
+        }
+        return visible;
+    }
+
     public static IReadOnlyList<DataRowView> Query(DataView rows, string filter, int? sortColumn,
         ListSortDirection sortDirection)
     {

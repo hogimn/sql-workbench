@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Data;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -28,6 +29,13 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
         viewModel = new QueryResultsViewModel(executionState);
         InitializeComponent();
         DataContext = viewModel;
+        viewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(QueryResultsViewModel.DiffColumnOrdinals))
+            {
+                UpdateColumnVisibility();
+            }
+        };
     }
 
     private void ClearFilter(object sender, RoutedEventArgs e) => viewModel.SetFilter("");
@@ -90,7 +98,8 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
                 var gridColumn = new DataGridTextColumn
                 {
                     Header = column.ColumnName,
-                    Binding = new Binding($"[{column.Ordinal}]")
+                    Binding = new Binding($"[{column.Ordinal}]"),
+                    CellStyle = CreateCellStyle(column.Ordinal)
                 };
                 resultColumns.Add(gridColumn, column.Ordinal);
                 grid.Columns.Add(gridColumn);
@@ -102,6 +111,48 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
             sortColumn = grid.Columns[ordinal];
             sortColumn.SortDirection = ActiveResult.SortDirection;
         }
+
+        UpdateColumnVisibility();
+    }
+
+    private void UpdateColumnVisibility()
+    {
+        var visible = viewModel.DiffColumnOrdinals;
+        foreach (var (column, ordinal) in resultColumns)
+        {
+            column.Visibility = visible == null || visible.Contains(ordinal)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+    }
+
+    private Style CreateCellStyle(int ordinal)
+    {
+        var comparison = new MultiBinding { Converter = new ChangedCellConverter(ordinal) };
+        comparison.Bindings.Add(new Binding());
+        comparison.Bindings.Add(new Binding("DataContext.PreviousRows")
+        {
+            RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor, typeof(DataGrid), 1)
+        });
+
+        var trigger = new DataTrigger { Binding = comparison, Value = true };
+        trigger.Setters.Add(new Setter(Control.BackgroundProperty, new DynamicResourceExtension("WorkbenchSelection")));
+        trigger.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.Bold));
+        var style = new Style(typeof(DataGridCell), grid.CellStyle);
+        style.Triggers.Add(trigger);
+        return style;
+    }
+
+    private sealed class ChangedCellConverter(int ordinal) : IMultiValueConverter
+    {
+        public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture) =>
+            values[0] is DataRowView row &&
+            values[1] is IReadOnlyDictionary<DataRowView, DataRowView> previousRows &&
+            previousRows.TryGetValue(row, out var previous) &&
+            ResultRows.ValuesDiffer(previous[ordinal], row[ordinal]);
+
+        public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) =>
+            throw new NotSupportedException();
     }
 
     private void SortResults(object? sender, DataGridSortingEventArgs e)

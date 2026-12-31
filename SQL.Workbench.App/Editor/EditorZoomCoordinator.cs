@@ -1,4 +1,4 @@
-using System.Windows.Controls;
+using System.Windows;
 using System.Windows.Input;
 
 namespace SqlWorkbench.Editor;
@@ -7,14 +7,9 @@ internal sealed class EditorZoomCoordinator(WorkspaceSession workspace, EditorTa
 {
     public void Bind(EditorTab editor)
     {
-        editor.Sql.InputBindings.Add(new KeyBinding(NavigationCommands.IncreaseZoom, Key.OemPlus, ModifierKeys.Control));
-        editor.Sql.InputBindings.Add(new KeyBinding(NavigationCommands.IncreaseZoom, Key.OemPlus,
-            ModifierKeys.Control | ModifierKeys.Shift));
-        editor.Sql.InputBindings.Add(new KeyBinding(NavigationCommands.IncreaseZoom, Key.Add, ModifierKeys.Control));
-        editor.Sql.InputBindings.Add(new KeyBinding(NavigationCommands.DecreaseZoom, Key.OemMinus, ModifierKeys.Control));
-        editor.Sql.InputBindings.Add(new KeyBinding(NavigationCommands.DecreaseZoom, Key.Subtract, ModifierKeys.Control));
-        editor.Sql.CommandBindings.Add(new CommandBinding(NavigationCommands.IncreaseZoom, (_, _) => Adjust(1)));
-        editor.Sql.CommandBindings.Add(new CommandBinding(NavigationCommands.DecreaseZoom, (_, _) => Adjust(-1)));
+        BindZoomKeys(editor.Sql, Adjust);
+        editor.Results.BindGridZoom(AdjustGrid);
+        editor.Results.SetGridFontSize(workspace.GridFontSize);
         editor.Sql.PreviewMouseWheel += (_, args) =>
         {
             if ((Keyboard.Modifiers & ModifierKeys.Control) != 0)
@@ -25,12 +20,33 @@ internal sealed class EditorZoomCoordinator(WorkspaceSession workspace, EditorTa
         };
     }
 
+    internal static void BindZoomKeys(UIElement target, Action<int> adjust)
+    {
+        target.InputBindings.Add(new KeyBinding(NavigationCommands.IncreaseZoom, Key.OemPlus, ModifierKeys.Control));
+        target.InputBindings.Add(new KeyBinding(NavigationCommands.IncreaseZoom, Key.OemPlus,
+            ModifierKeys.Control | ModifierKeys.Shift));
+        target.InputBindings.Add(new KeyBinding(NavigationCommands.IncreaseZoom, Key.Add, ModifierKeys.Control));
+        target.InputBindings.Add(new KeyBinding(NavigationCommands.DecreaseZoom, Key.OemMinus, ModifierKeys.Control));
+        target.InputBindings.Add(new KeyBinding(NavigationCommands.DecreaseZoom, Key.Subtract, ModifierKeys.Control));
+        target.CommandBindings.Add(new CommandBinding(NavigationCommands.IncreaseZoom, (_, _) => adjust(1)));
+        target.CommandBindings.Add(new CommandBinding(NavigationCommands.DecreaseZoom, (_, _) => adjust(-1)));
+    }
+
     public void Adjust(int change)
     {
         workspace.SetEditorFontSize(workspace.EditorFontSize + change);
         foreach (EditorTab editor in editorTabs.OpenEditors)
         {
             editor.Sql.FontSize = workspace.EditorFontSize;
+        }
+    }
+
+    private void AdjustGrid(int change)
+    {
+        workspace.SetGridFontSize(workspace.GridFontSize + change);
+        foreach (EditorTab editor in editorTabs.OpenEditors)
+        {
+            editor.Results.SetGridFontSize(workspace.GridFontSize);
         }
     }
 }

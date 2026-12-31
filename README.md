@@ -60,6 +60,8 @@ In Vim Normal mode, press **Ctrl+W**, then **J** or **↓** to focus the result 
 | `f/F`, `t/T` | Type a character to jump to a matching cell in the same row, or stop one cell short. |
 | `Ctrl+O/I` | Go back or forward through result jumps. |
 
+With either grid focused, use **Ctrl+plus** or **Ctrl+minus** to change the font size of both grids. The workspace saves the grid font size separately from the editor font size.
+
 Results load one page at a time. Use **Fetch next 200** to load another page or **Fetch all rows** to load the rest into the grid. **Export Excel** saves the visible rows in the current sort order. With an open cursor, **Export full result** streams all rows to Excel in query order, independent of the grid filter and sort. It closes the cursor, so run the query again to resume fetching in the grid.
 
 **Run with stats** collects execution statistics and loads the full result into the grid.

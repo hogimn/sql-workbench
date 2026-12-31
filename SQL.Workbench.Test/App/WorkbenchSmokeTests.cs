@@ -91,6 +91,50 @@ public sealed partial class WorkbenchSmokeTests
     });
 
     [Fact]
+    public Task GridZoomUsesTheEditorGesturesAndSavesItsOwnFontSize() => RunOnUiAsync(() =>
+    {
+        var directory = Directory.CreateTempSubdirectory("SqlWorkbench.GridZoom.");
+        string path = Path.Combine(directory.FullName, "workspace.json");
+        var window = new MainWindow(path) { ShowActivated = false, ShowInTaskbar = false, Opacity = 0 };
+        try
+        {
+            window.Show();
+            var tabs = Assert.IsType<TabControl>(window.FindName("Tabs"));
+            var editor = Assert.IsType<EditorTab>(Assert.IsType<TabItem>(tabs.SelectedItem).Tag);
+            var results = Assert.IsType<DataGrid>(editor.Results.FindName("grid"));
+            var comparison = Assert.IsType<DataGrid>(editor.Results.FindName("diffDetailsGrid"));
+            Assert.Equal(WorkspaceState.DefaultGridFontSize, results.FontSize);
+            Assert.Equal(results.FontSize, comparison.FontSize);
+            Assert.Contains(results.InputBindings.OfType<KeyBinding>(),
+                binding => binding.Key == Key.OemPlus && binding.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift));
+            Assert.Contains(comparison.InputBindings.OfType<KeyBinding>(),
+                binding => binding.Key == Key.Subtract && binding.Modifiers == ModifierKeys.Control);
+
+            NavigationCommands.IncreaseZoom.Execute(null, results);
+            Assert.Equal(WorkspaceState.DefaultGridFontSize + 1, results.FontSize);
+            Assert.Equal(results.FontSize, comparison.FontSize);
+            NavigationCommands.DecreaseZoom.Execute(null, comparison);
+            Assert.Equal(WorkspaceState.DefaultGridFontSize, results.FontSize);
+            NavigationCommands.IncreaseZoom.Execute(null, comparison);
+            Assert.Equal(WorkspaceState.DefaultEditorFontSize, editor.Sql.FontSize);
+
+            window.Close();
+            var state = new WorkspaceStore(path).Load();
+            Assert.Equal(WorkspaceState.DefaultGridFontSize + 1, state.GridFontSize);
+            Assert.Equal(WorkspaceState.DefaultEditorFontSize, state.EditorFontSize);
+        }
+        finally
+        {
+            if (window.IsVisible)
+            {
+                window.Close();
+            }
+            directory.Delete(recursive: true);
+        }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task VimResultNavigationMovesAndSearchesVisibleCells() => RunOnUiAsync(() =>
     {
         using var execution = new EditorExecutionState();

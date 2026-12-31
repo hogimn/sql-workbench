@@ -11,6 +11,9 @@ public sealed record WorkspaceState(Profile? Profile, string[]? Scripts = null,
         bool VimModeEnabled = false)
 {
     public const double DefaultEditorFontSize = 15;
+    public const double DefaultGridFontSize = 13;
+
+    public double GridFontSize { get; init; } = DefaultGridFontSize;
 
     [JsonPropertyName("schemaVersion")]
     public int SchemaVersion { get; init; }

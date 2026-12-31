@@ -10,6 +10,7 @@ internal sealed class WorkspaceSession
     public bool? PreferredDarkMode => state.DarkMode;
     public IReadOnlyList<SqlFavorite> Favorites => state.Favorites ?? [];
     public double EditorFontSize => state.EditorFontSize;
+    public double GridFontSize => state.GridFontSize;
     public bool VimModeEnabled => state.VimModeEnabled;
 
     public void Restore(WorkspaceState savedState) => state = savedState;
@@ -42,6 +43,9 @@ internal sealed class WorkspaceSession
 
     public void SetEditorFontSize(double fontSize) =>
         state = state with { EditorFontSize = Math.Clamp(fontSize, 10, 36) };
+
+    public void SetGridFontSize(double fontSize) =>
+        state = state with { GridFontSize = Math.Clamp(fontSize, 10, 36) };
 
     public WorkspaceState Capture(IReadOnlyList<ScriptDocument> documents) => state with
     {

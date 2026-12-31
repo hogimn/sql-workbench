@@ -59,7 +59,8 @@ public sealed class WorkspaceStore(string path)
         Documents = state.Documents ?? [],
         Profiles = state.Profiles ?? [],
         Favorites = state.Favorites ?? [],
-        EditorFontSize = Math.Clamp(state.EditorFontSize, 10, 36)
+        EditorFontSize = Math.Clamp(state.EditorFontSize, 10, 36),
+        GridFontSize = Math.Clamp(state.GridFontSize, 10, 36)
     };
 
     public void Save(WorkspaceState state)

@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using SqlWorkbench.Editor;
 
 namespace SqlWorkbench.Results;
 
@@ -48,6 +49,18 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
     }
 
     private void ClearFilter(object sender, RoutedEventArgs e) => viewModel.SetFilter("");
+
+    public void BindGridZoom(Action<int> adjust)
+    {
+        EditorZoomCoordinator.BindZoomKeys(grid, adjust);
+        EditorZoomCoordinator.BindZoomKeys(diffDetailsGrid, adjust);
+    }
+
+    public void SetGridFontSize(double size)
+    {
+        grid.FontSize = size;
+        diffDetailsGrid.FontSize = size;
+    }
 
     public void Clear()
     {

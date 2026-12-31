@@ -22,6 +22,10 @@ The app's query workspace showing a demo connection, sample schema objects, and 
 - **Review results and plans.** Sort and filter the result grid, fetch additional rows, and export to Excel. Inspect an estimated plan or run a query with statistics to see its actual plan.
 - **Manage sessions and saved work.** Save connection profiles and favorite statements, revisit query history, and resume editor tabs from the saved workspace. Use **Commit** or **Rollback** on the tab that made the changes.
 
+## Install on Windows
+
+Download the Windows x64 `Setup.exe` from the [latest release](https://github.com/hogimn/sql-workbench/releases/latest) and run it. The installer includes the .NET runtime. SQL Workbench checks for updates when it starts, downloads them in the background, and applies them the next time you open the app.
+
 ## Getting started
 
 Build and run from the repository root with the Windows .NET 10 SDK.
@@ -105,3 +109,7 @@ Feature screens and their ViewModels are grouped together. The `MainWindow` fold
 F7 uses [ExecutionPlanCommands.cs](SQL.Workbench.App/Plans/ExecutionPlanCommands.cs) to request an estimated plan. `ExecutionPlanViewModel` and `ExecutionPlanWindow` display it.
 
 See the [regression check commands](SQL.Workbench.Test/README.md).
+
+## Publish a release
+
+Set `Version` in `SQL.Workbench.App/SQL.Workbench.App.csproj`, commit the version change, and push a matching tag such as `1.0.1`. The [release workflow](.github/workflows/release.yml) creates a GitHub release draft with the installer, full update package, and update feed. Test the installer and publish the draft with all three files attached. Installed copies can detect the new version once the release is public.

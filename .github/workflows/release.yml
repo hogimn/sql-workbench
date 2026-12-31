@@ -1,0 +1,53 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build Windows installer and update files
+        shell: pwsh
+        run: |
+          $project = 'SQL.Workbench.App/SQL.Workbench.App.csproj'
+          $version = dotnet msbuild $project -nologo -getProperty:Version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($env:GITHUB_REF_NAME -cne $version -or $version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Expected a stable release tag matching the app version $version."
+          }
+
+          dotnet publish $project -c Release -r win-x64 --self-contained true -o temp/publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item LICENSE temp/publish
+
+          dotnet tool install vpk --tool-path temp/tools --version 1.2.161
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & temp/tools/vpk.exe pack --packId Hogimn.SqlWorkbench --packTitle "SQL Workbench" --packVersion $version `
+            --packDir temp/publish --mainExe sql-workbench.exe --icon SQL.Workbench.App/Assets/App.ico `
+            --runtime win-x64 --channel win-x64 --outputDir temp/release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Create GitHub release draft
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $installer = @(Get-ChildItem temp/release -Filter '*-Setup.exe')
+          $packages = @(Get-ChildItem temp/release -Filter '*-full.nupkg')
+          $feed = Get-Item temp/release/releases.win-x64.json -ErrorAction Stop
+          if ($installer.Count -ne 1 -or $packages.Count -ne 1) {
+            throw 'Expected one installer and one full update package.'
+          }
+
+          gh release create $env:GITHUB_REF_NAME $installer[0].FullName $packages[0].FullName $feed.FullName `
+            --verify-tag --draft --title "SQL Workbench $env:GITHUB_REF_NAME" --generate-notes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

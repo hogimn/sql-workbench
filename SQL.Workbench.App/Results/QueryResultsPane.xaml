@@ -84,7 +84,7 @@
                 </StackPanel>
                 <DataGrid x:Name="diffDetailsGrid" AutoGenerateColumns="False" IsReadOnly="True"
                           CanUserAddRows="False" HeadersVisibility="Column" PreviewTextInput="HandleVimCharacter"
-                          SelectionUnit="CellOrRowHeader" ClipboardCopyMode="IncludeHeader"
+                          SelectionUnit="CellOrRowHeader" ClipboardCopyMode="ExcludeHeader"
                           EnableRowVirtualization="True" EnableColumnVirtualization="True"
                           AutomationProperties.Name="Differences between the selected row and the comparison row">
                     <DataGrid.Resources>
@@ -110,7 +110,7 @@
               PreviewTextInput="HandleVimCharacter"
               AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
               EnableRowVirtualization="True" EnableColumnVirtualization="True"
-              SelectionUnit="CellOrRowHeader" ClipboardCopyMode="IncludeHeader"/>
+              SelectionUnit="CellOrRowHeader" ClipboardCopyMode="ExcludeHeader"/>
     </DockPanel>
     <TextBlock Grid.Row="2" Text="{Binding EmptyResultMessage}"
                Visibility="{Binding HasNoResult, Converter={StaticResource BooleanVisibility}}"

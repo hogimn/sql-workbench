@@ -175,6 +175,8 @@ public sealed partial class WorkbenchSmokeTests
             var editor = Assert.IsType<EditorTab>(Assert.IsType<TabItem>(tabs.SelectedItem).Tag);
             var results = Assert.IsType<DataGrid>(editor.Results.FindName("grid"));
             var comparison = Assert.IsType<DataGrid>(editor.Results.FindName("diffDetailsGrid"));
+            Assert.Equal(DataGridClipboardCopyMode.ExcludeHeader, results.ClipboardCopyMode);
+            Assert.Equal(DataGridClipboardCopyMode.ExcludeHeader, comparison.ClipboardCopyMode);
             Assert.Equal(WorkspaceState.DefaultGridFontSize, results.FontSize);
             Assert.Equal(results.FontSize, comparison.FontSize);
             Assert.Contains(results.InputBindings.OfType<KeyBinding>(),

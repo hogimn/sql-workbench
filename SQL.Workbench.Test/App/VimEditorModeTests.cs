@@ -9,6 +9,44 @@ namespace SqlWorkbench.AppTests;
 public sealed partial class WorkbenchSmokeTests
 {
     [Fact]
+    public Task VimCtrlCReturnsFromInsertToNormalWithoutCopying() => RunOnUiAsync(() =>
+    {
+        var editor = new TextEditor { Text = "abc", CaretOffset = 1 };
+        var vim = new VimEditorMode(editor, _ => { });
+        vim.SetEnabled(true);
+        Assert.True(vim.HandleKey(Key.I, ModifierKeys.None));
+        editor.Select(0, 2);
+
+        Assert.True(vim.HandleKey(Key.C, ModifierKeys.Control));
+
+        Assert.True(vim.IsNormal);
+        Assert.Empty(editor.SelectedText);
+        Assert.Equal("abc", editor.Text);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task VimCtrlCCancelsVisualSelectionAndPendingOperator() => RunOnUiAsync(() =>
+    {
+        var editor = new TextEditor { Text = "abc" };
+        var vim = new VimEditorMode(editor, _ => { });
+        vim.SetEnabled(true);
+        Assert.True(vim.HandleKey(Key.V, ModifierKeys.None));
+        Assert.True(vim.HandleKey(Key.L, ModifierKeys.None));
+
+        Assert.True(vim.HandleKey(Key.C, ModifierKeys.Control));
+        Assert.True(vim.IsNormal);
+        Assert.Empty(editor.SelectedText);
+        Assert.Equal("abc", editor.Text);
+
+        Assert.True(vim.HandleKey(Key.D, ModifierKeys.None));
+        Assert.True(vim.HandleKey(Key.C, ModifierKeys.Control));
+        Assert.True(vim.HandleKey(Key.X, ModifierKeys.None));
+        Assert.Equal("ac", editor.Text);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task VimCtrlVSelectsAndDeletesAVisualBlock() => RunOnUiAsync(() =>
     {
         var editor = new TextEditor { Text = "alpha\nbravo\ncharlie", CaretOffset = 1 };

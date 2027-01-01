@@ -153,11 +153,16 @@ internal sealed class VimEditorMode
             return false;
         }
 
-        if (IsEscapeShortcut(key, modifiers))
+        bool cancelVimCommand = key == Key.C && modifiers == ModifierKeys.Control;
+        if (IsEscapeShortcut(key, modifiers) || cancelVimCommand)
         {
-            bool returnToInsert = resumeInsert && IsVisual;
+            bool returnToInsert = !cancelVimCommand && resumeInsert && IsVisual;
             resumeInsert = false;
-            if (mode == Mode.Insert && Caret > LineAt(Caret).Offset)
+            if (cancelVimCommand)
+            {
+                MoveTo(Caret);
+            }
+            else if (mode == Mode.Insert && Caret > LineAt(Caret).Offset)
             {
                 MoveTo(Step(Caret, LogicalDirection.Backward));
             }

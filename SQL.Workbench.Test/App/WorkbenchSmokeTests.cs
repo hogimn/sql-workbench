@@ -217,6 +217,53 @@ public sealed partial class WorkbenchSmokeTests
     });
 
     [Fact]
+    public Task GridZoomRestoresColumnWidthsWhenReturningToTheOriginalFontSize() => RunOnUiAsync(() =>
+    {
+        using var execution = new EditorExecutionState();
+        var pane = new QueryResultsPane(execution);
+        var window = new Window { Content = pane, Width = 900, Height = 450, ShowInTaskbar = false, Opacity = 0 };
+        using var rows = new DataTable();
+        rows.Columns.Add("Payload", typeof(string));
+        rows.Rows.Add(new string('W', 60));
+
+        try
+        {
+            window.Show();
+            pane.ShowQueryResult(new QueryResult(rows, false, null), "select");
+            window.UpdateLayout();
+            var grid = Assert.IsType<DataGrid>(pane.FindName("grid"));
+            double originalWidth = grid.Columns[0].ActualWidth;
+
+            for (int step = 0; step < 5; step++)
+            {
+                pane.SetGridFontSize(grid.FontSize + 1);
+                window.UpdateLayout();
+            }
+            Assert.True(grid.Columns[0].ActualWidth > originalWidth);
+
+            for (int step = 0; step < 5; step++)
+            {
+                pane.SetGridFontSize(grid.FontSize - 1);
+                window.UpdateLayout();
+            }
+
+            Assert.Equal(originalWidth, grid.Columns[0].ActualWidth, precision: 2);
+
+            using var fetchedRows = new DataTable();
+            fetchedRows.Columns.Add("Payload", typeof(string));
+            fetchedRows.Rows.Add(new string('W', 90));
+            pane.AppendFetchedRows(Assert.IsType<QueryResultsViewModel.DisplayedResult>(pane.ActiveResult),
+                new QueryResult(fetchedRows, false, null));
+            Assert.True(grid.Columns[0].Width.IsAuto);
+        }
+        finally
+        {
+            window.Close();
+        }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task VimResultNavigationMovesAndSearchesVisibleCells() => RunOnUiAsync(() =>
     {
         using var execution = new EditorExecutionState();

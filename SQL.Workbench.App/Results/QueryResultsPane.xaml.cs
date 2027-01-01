@@ -12,6 +12,8 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
 {
     private readonly QueryResultsViewModel viewModel;
     private readonly Dictionary<DataGridColumn, int> resultColumns = [];
+    private readonly Dictionary<double, Dictionary<DataGridColumn, double>> resultWidthsByFontSize = [];
+    private readonly Dictionary<DataGridColumn, double> pinnedResultWidths = [];
     private DataGridColumn? sortColumn;
 
     public Button Export => exportButton;
@@ -57,8 +59,76 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
 
     public void SetGridFontSize(double size)
     {
+        double previousSize = grid.FontSize;
+        if (size > previousSize)
+        {
+            SaveResultColumnWidths(previousSize);
+            ReleasePinnedResultWidths();
+        }
         grid.FontSize = size;
         diffDetailsGrid.FontSize = size;
+        if (size < previousSize)
+        {
+            RestoreResultColumnWidths(size);
+        }
+    }
+
+    private void SaveResultColumnWidths(double fontSize)
+    {
+        var widths = new Dictionary<DataGridColumn, double>();
+        foreach (DataGridColumn column in grid.Columns)
+        {
+            if (column.Visibility != Visibility.Visible ||
+                !(column.Width.IsAuto || column.Width.IsSizeToCells || pinnedResultWidths.ContainsKey(column)))
+            {
+                continue;
+            }
+
+            if (column.ActualWidth > 0)
+            {
+                widths[column] = column.ActualWidth;
+            }
+        }
+        if (widths.Count > 0)
+        {
+            resultWidthsByFontSize[fontSize] = widths;
+        }
+    }
+
+    private void RestoreResultColumnWidths(double fontSize)
+    {
+        if (!resultWidthsByFontSize.TryGetValue(fontSize, out var widths))
+        {
+            return;
+        }
+
+        foreach (var (column, width) in widths)
+        {
+            if (grid.Columns.Contains(column) && column.Visibility == Visibility.Visible)
+            {
+                column.Width = new DataGridLength(width);
+                pinnedResultWidths[column] = width;
+            }
+        }
+    }
+
+    private void ReleasePinnedResultWidths()
+    {
+        foreach (DataGridColumn column in pinnedResultWidths.Keys)
+        {
+            if (grid.Columns.Contains(column) && column.Width.IsAbsolute &&
+                Math.Abs(column.Width.Value - pinnedResultWidths[column]) < 0.01)
+            {
+                column.Width = DataGridLength.Auto;
+            }
+        }
+        pinnedResultWidths.Clear();
+    }
+
+    private void ResetResultColumnWidths()
+    {
+        ReleasePinnedResultWidths();
+        resultWidthsByFontSize.Clear();
     }
 
     public void Clear()
@@ -100,8 +170,11 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
         RenderResult();
     }
 
-    public void AppendFetchedRows(QueryResultsViewModel.DisplayedResult target, QueryResult query, bool refresh = true) =>
+    public void AppendFetchedRows(QueryResultsViewModel.DisplayedResult target, QueryResult query, bool refresh = true)
+    {
+        ResetResultColumnWidths();
         viewModel.AppendFetchedRows(target, query, refresh);
+    }
 
     public void RefreshDisplayedRows(QueryResultsViewModel.DisplayedResult target) =>
         viewModel.RefreshDisplayedRows(target);
@@ -113,6 +186,7 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
         resultVim.ClearResult();
         diffVim.ClearResult();
         grid.Columns.Clear();
+        ResetResultColumnWidths();
         resultColumns.Clear();
         sortColumn = null;
 

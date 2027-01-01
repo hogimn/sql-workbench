@@ -10,8 +10,9 @@ internal enum ShortcutAction
 
 internal enum ShortcutScope { Workspace, Editor, Results }
 
-internal readonly record struct ShortcutKey(Key Key, ModifierKeys Modifiers = ModifierKeys.None)
+internal readonly record struct ShortcutKey(Key Key, ModifierKeys Modifiers)
 {
+    public ShortcutKey(Key key) : this(key, ModifierKeys.None) { }
     public string Text => new KeyGestureConverter().ConvertToInvariantString(new KeyGesture(Key, Modifiers))!;
 }
 
@@ -19,8 +20,8 @@ internal sealed record ShortcutDefinition(ShortcutAction Id, ShortcutScope Scope
 
 internal sealed class WorkbenchShortcuts
 {
-    private const ModifierKeys Ctrl = ModifierKeys.Control;
-    private const ModifierKeys CtrlShift = Ctrl | ModifierKeys.Shift;
+    private static readonly ModifierKeys Ctrl = ModifierKeys.Control;
+    private static readonly ModifierKeys CtrlShift = Ctrl | ModifierKeys.Shift;
     internal static readonly IReadOnlyList<ShortcutDefinition> Definitions =
     [
         new(ShortcutAction.Open, ShortcutScope.Workspace, "Open SQL file", new ShortcutKey(Key.O, Ctrl)),

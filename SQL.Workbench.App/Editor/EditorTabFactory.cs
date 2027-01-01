@@ -30,7 +30,7 @@ internal sealed class EditorTabFactory(
         editor.Vim.SetEnabled(workspace.VimModeEnabled);
         editor.SetViewModel(new EditorTabViewModel(actionFactory.Create(editor), database, editor.Sql.Text, editor.Name));
         editorZoom.Bind(editor);
-        editor.RefreshShortcutLabels(shortcuts);
+        editor.RefreshResultShortcutLabels(shortcuts);
         editor.Sql.TextArea.TextEntered += async (_, args) =>
         {
             if (args.Text == "." && editorTabs.SelectedEditor == editor && editor.Database.Current != null)

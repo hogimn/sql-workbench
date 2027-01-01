@@ -173,6 +173,14 @@ public sealed partial class WorkbenchSmokeTests
             window.Show();
             var tabs = Assert.IsType<TabControl>(window.FindName("Tabs"));
             var editor = Assert.IsType<EditorTab>(Assert.IsType<TabItem>(tabs.SelectedItem).Tag);
+            Assert.Null(editor.Tab.ToolTip);
+            Assert.Null(editor.Sql.ToolTip);
+            Assert.Null(Assert.IsType<Button>(window.FindName("ConnectionPicker")).ToolTip);
+            Assert.DoesNotContain("Ctrl+", editor.Execute.ToolTip?.ToString() ?? "");
+            Assert.DoesNotContain("F7", editor.Explain.ToolTip?.ToString() ?? "");
+            Assert.Empty(editor.Format.InputGestureText);
+            Assert.Empty(editor.RunWithStats.InputGestureText);
+            Assert.Empty(editor.RunScript.InputGestureText);
             var results = Assert.IsType<DataGrid>(editor.Results.FindName("grid"));
             var comparison = Assert.IsType<DataGrid>(editor.Results.FindName("diffDetailsGrid"));
             Assert.Equal(DataGridClipboardCopyMode.ExcludeHeader, results.ClipboardCopyMode);

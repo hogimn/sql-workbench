@@ -23,7 +23,6 @@ public partial class MainWindow
                 IsCheckable = true,
                 IsChecked = ActiveEditor?.Database.Profile is { } current &&
                     current.HasSameNameAndCredentialsTarget(saved),
-                ToolTip = saved.Target,
                 Command = viewModel.ConnectionPicker.SelectConnectionCommand,
                 CommandParameter = saved
             };

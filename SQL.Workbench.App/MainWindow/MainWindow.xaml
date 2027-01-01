@@ -118,14 +118,13 @@
                                    Foreground="{DynamicResource WorkbenchMutedText}"/>
                         <ui:Button x:Name="ConnectionPicker" Content="{Binding ConnectionPicker.Label}"
                                    AutomationProperties.Name="{Binding ConnectionPicker.AutomationName}"
-                                   ToolTip="{Binding ConnectionPicker.ToolTip}" Command="{Binding ConnectionPicker.ShowSavedConnectionsCommand}" MaxWidth="240"
+                                   Command="{Binding ConnectionPicker.ShowSavedConnectionsCommand}" MaxWidth="240"
                                    Icon="{ui:SymbolIcon Database24}" FontWeight="SemiBold"/>
                         <ui:Button x:Name="ConnectButton" Content="{Binding ConnectionPicker.ConnectButtonLabel}" Command="{Binding ConnectionPicker.ReconnectCommand}"
                                    IsEnabled="{Binding ConnectionPicker.ConnectButtonEnabled}" Appearance="Primary"
                                    Visibility="{Binding ConnectionPicker.ShowConnectButton, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="6,0,0,0"/>
                         <TextBlock x:Name="ConnectionStatusText" Text="{Binding ConnectionPicker.Status}" Margin="8,0,0,0" VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource WorkbenchTargetText}"
-                                   ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource WorkbenchTargetText}"/>
                     </DockPanel>
                     <TabControl x:Name="Tabs" Grid.Row="1" SelectionChanged="TabChanged">
                         <TabControl.ItemContainerStyle>

@@ -4,7 +4,6 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Media;
-using SqlWorkbench.Help;
 using FluentButton = Wpf.Ui.Controls.Button;
 
 namespace SqlWorkbench.Editor;
@@ -42,33 +41,23 @@ internal sealed class EditorTabCommandBar
     public Button Execute { get; } = new FluentButton
     {
         Content = "Run",
-        ToolTip = "Run the selected statement or the statement at the caret (Ctrl+Enter)",
+        ToolTip = "Run the selected statement or the statement at the caret",
         Icon = new Wpf.Ui.Controls.SymbolIcon(Wpf.Ui.Controls.SymbolRegular.Play24),
         Appearance = Wpf.Ui.Controls.ControlAppearance.Primary
     };
-    public MenuItem Format { get; } = new() { Header = "Format SQL", InputGestureText = "Ctrl+Shift+F" };
+    public MenuItem Format { get; } = new() { Header = "Format SQL" };
     public MenuItem RunWithStats { get; } = new()
     {
         Header = "Run with stats",
-        InputGestureText = "Ctrl+Shift+Enter",
         ToolTip = "Fetch all rows from one SELECT and show the actual execution plan"
     };
-    public MenuItem RunScript { get; } = new() { Header = "Run script", InputGestureText = "Alt+X" };
-    public Button Explain { get; } = new FluentButton { Content = "Explain plan", ToolTip = "Estimated execution plan (F7)" };
+    public MenuItem RunScript { get; } = new() { Header = "Run script" };
+    public Button Explain { get; } = new FluentButton { Content = "Explain plan", ToolTip = "Estimated execution plan" };
     public Button Cancel { get; } = new FluentButton { Content = "Cancel", ToolTip = "Cancel the current operation (Esc)" };
     public FluentButton Commit { get; } = new() { Content = "Commit" };
     public FluentButton Rollback { get; } = new() { Content = "Rollback" };
 
     public EditorTabCommandBar() => View = CreateView();
-
-    public void RefreshShortcutLabels(WorkbenchShortcuts shortcuts)
-    {
-        Execute.ToolTip = $"Run the selected statement or the statement at the caret ({shortcuts.Display(ShortcutAction.Run)})";
-        Explain.ToolTip = $"Estimated execution plan ({shortcuts.Display(ShortcutAction.Explain)})";
-        Format.InputGestureText = shortcuts.Display(ShortcutAction.Format);
-        RunWithStats.InputGestureText = shortcuts.Display(ShortcutAction.RunWithStats);
-        RunScript.InputGestureText = shortcuts.Display(ShortcutAction.RunScript);
-    }
 
     public void ShowVimMode(string? mode)
     {

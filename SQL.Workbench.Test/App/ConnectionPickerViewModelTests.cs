@@ -15,7 +15,6 @@ public sealed class ConnectionPickerViewModelTests
 
         Assert.Equal("Not connected ▾", viewModel.Label);
         Assert.Equal("Current tab connection: Not connected", viewModel.AutomationName);
-        Assert.Equal("Choose a saved database connection", viewModel.ToolTip);
         Assert.False(viewModel.ShowConnectButton);
         Assert.True(viewModel.ConnectButtonEnabled);
         Assert.False(viewModel.ReconnectCommand.CanExecute(null));
@@ -32,7 +31,6 @@ public sealed class ConnectionPickerViewModelTests
 
         Assert.Equal("Saved ▾", viewModel.Label);
         Assert.Equal("Current tab connection: Saved", viewModel.AutomationName);
-        Assert.Equal(profile.Target, viewModel.ToolTip);
         Assert.True(viewModel.ShowConnectButton);
         Assert.True(viewModel.ReconnectCommand.CanExecute(null));
     }

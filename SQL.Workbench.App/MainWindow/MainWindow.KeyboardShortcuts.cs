@@ -31,7 +31,7 @@ public partial class MainWindow
         saveSqlButton.ToolTip = $"Save SQL ({shortcuts.Display(ShortcutAction.Save)})";
         foreach (var editor in OpenEditorTabs)
         {
-            editor.RefreshShortcutLabels(shortcuts);
+            editor.RefreshResultShortcutLabels(shortcuts);
         }
     }
 }

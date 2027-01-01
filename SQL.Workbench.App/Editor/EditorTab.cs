@@ -37,11 +37,8 @@ internal sealed class EditorTab : IConnectionTab, IQueryExecutionTab
     public EditorTabViewModel? ViewModel { get; private set; }
     public bool CanSetDefaultTitle => ViewModel is { CustomTitle: null, FilePath: null };
     public Button Execute => commandBar.Execute;
-    public void RefreshShortcutLabels(SqlWorkbench.Help.WorkbenchShortcuts shortcuts)
-    {
-        commandBar.RefreshShortcutLabels(shortcuts);
+    public void RefreshResultShortcutLabels(SqlWorkbench.Help.WorkbenchShortcuts shortcuts) =>
         Results.RefreshShortcutLabels(shortcuts);
-    }
     public MenuItem Format => commandBar.Format;
     public MenuItem RunWithStats => commandBar.RunWithStats;
     public MenuItem RunScript => commandBar.RunScript;
@@ -148,7 +145,6 @@ internal sealed class EditorTab : IConnectionTab, IQueryExecutionTab
         };
         divider.SetResourceReference(Border.BackgroundProperty, "WorkbenchBorder");
         AddRow(divider, 2);
-        Sql.ToolTip = "Ctrl+Space for SQL completion · Ctrl+mouse wheel or Ctrl+plus/minus to zoom";
         AutomationProperties.SetName(Sql, "SQL editor");
         AddRow(Results, 3);
         Tab = new TabItem { Header = HeaderLabel, Content = layout, Tag = this };
@@ -267,10 +263,6 @@ internal sealed class EditorTab : IConnectionTab, IQueryExecutionTab
     {
         HeaderLabel.Text = Name + (IsModified ? " *" : "") + (Session?.HasChanges == true ? " · Commit pending" : "");
         AutomationProperties.SetName(Tab, HeaderLabel.Text);
-        string target = Database.Profile is { } profile
-            ? $"{profile.Name} · {profile.Target}{(Database.Current == null ? " · Disconnected" : "")}"
-            : "Not connected";
-        Tab.ToolTip = ScriptPath == null ? target : $"{ScriptPath}\n{target}";
     }
 
     public void FormatSql()

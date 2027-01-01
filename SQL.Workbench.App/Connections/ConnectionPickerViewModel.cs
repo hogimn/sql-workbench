@@ -10,7 +10,6 @@ internal sealed class ConnectionPickerViewModel : ViewModelBase
     private string status = "";
     private string label = "Not connected ▾";
     private string automationName = "Current tab connection: Not connected";
-    private string toolTip = "Choose a saved database connection";
 
     public AsyncRelayCommand ReconnectCommand { get; }
     public AsyncRelayCommand ManageConnectionsCommand { get; }
@@ -24,7 +23,6 @@ internal sealed class ConnectionPickerViewModel : ViewModelBase
     public string Status { get => status; private set => Set(ref status, value); }
     public string Label { get => label; private set => Set(ref label, value); }
     public string AutomationName { get => automationName; private set => Set(ref automationName, value); }
-    public string ToolTip { get => toolTip; private set => Set(ref toolTip, value); }
 
     public ConnectionPickerViewModel(IConnectionActions actions)
     {
@@ -55,7 +53,6 @@ internal sealed class ConnectionPickerViewModel : ViewModelBase
         string profileName = profile?.Name ?? "Not connected";
         Label = $"{profileName} ▾";
         AutomationName = $"Current tab connection: {profileName}";
-        ToolTip = profile?.Target ?? "Choose a saved database connection";
         ReconnectCommand.NotifyCanExecuteChanged();
     }
 }

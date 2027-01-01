@@ -14,14 +14,18 @@ internal sealed class ExplorerFocusCoordinator(
     Label vimSearchPrompt,
     TextBox vimSearchInput,
     TextBlock vimSearchStatus,
-    WorkbenchShortcuts shortcuts)
+    WorkbenchShortcuts shortcuts,
+    Func<string, bool>? copyToClipboard = null,
+    VimRegisterStore? registerStore = null)
 {
     private readonly ExplorerObjectListNavigator listNavigator =
-        new(objects, objectFilter, vimSearchBar, vimSearchPrompt, vimSearchInput, vimSearchStatus);
+        new(objects, objectFilter, vimSearchBar, vimSearchPrompt, vimSearchInput, vimSearchStatus,
+            copyToClipboard, registerStore);
     private EditorTab? pendingVimWindowCommand;
     private Action? restorePreviousLocation;
 
     public bool IsFocused => explorerPane.IsKeyboardFocusWithin;
+    internal string RegisterText => listNavigator.RegisterText;
 
     public bool HandleShortcut(Key key, ModifierKeys modifiers)
     {
@@ -104,27 +108,31 @@ internal sealed class ExplorerFocusCoordinator(
         {
             ReturnToPreviousLocation();
         }
-        else if ((canLeaveEditor || canLeaveResults) && key is (Key.H or Key.Left))
+        else if (canLeaveEditor && key is (Key.H or Key.Left))
         {
             FocusExplorer(editor!, canLeaveEditor);
         }
-        else if (canLeaveEditor && key is (Key.J or Key.Down))
-        {
-            editor!.Results.FocusVimGrid();
-        }
-        else if (canLeaveResults && !editor!.Results.HasDiffDetailsFocus && key is (Key.J or Key.Down or Key.L or Key.Right))
-        {
-            editor.Results.FocusDiffDetails();
-        }
-        else if (canLeaveResults && editor!.Results.HasDiffDetailsFocus && key is (Key.K or Key.Up or Key.H or Key.Left))
+        else if (canLeaveResults && editor!.Results.HasDiffDetailsFocus && key is (Key.H or Key.Left))
         {
             editor.Results.RememberVimCell();
-            editor.Results.FocusVimGrid();
+            editor.Results.FocusResultGrid();
+        }
+        else if (canLeaveResults && !editor!.Results.HasDiffDetailsFocus && key is (Key.H or Key.Left))
+        {
+            FocusExplorer(editor, fromEditor: false);
+        }
+        else if (canLeaveEditor && key is (Key.J or Key.Down))
+        {
+            editor!.Results.FocusLastVimGrid();
         }
         else if (canLeaveResults && key is (Key.K or Key.Up))
         {
             editor!.Results.RememberVimCell();
             editor.Sql.TextArea.Focus();
+        }
+        else if (canLeaveResults && !editor!.Results.HasDiffDetailsFocus && key is (Key.J or Key.Down or Key.L or Key.Right))
+        {
+            editor.Results.FocusDiffDetails();
         }
         return true;
     }

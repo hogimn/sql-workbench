@@ -55,11 +55,13 @@ internal sealed class EditorTab : IConnectionTab, IQueryExecutionTab
 
     public void SetFeedback(string message) => Results.Feedback = message;
 
-    public EditorTab(string sql, string defaultTitle, double fontSize, TabConnectionState database)
+    public EditorTab(string sql, string defaultTitle, double fontSize, TabConnectionState database,
+        VimRegisterStore? registerStore = null)
     {
         this.defaultTitle = defaultTitle;
         Database = database;
-        Results = new QueryResultsPane(ExecutionState) { IsConnected = Database.Current != null };
+        VimRegisterStore sharedRegister = registerStore ?? new VimRegisterStore();
+        Results = new QueryResultsPane(ExecutionState, registerStore: sharedRegister) { IsConnected = Database.Current != null };
         Sql = new TextEditor
         {
             Text = sql,
@@ -104,7 +106,7 @@ internal sealed class EditorTab : IConnectionTab, IQueryExecutionTab
                 SetFeedback("Could not access the clipboard. Try again.");
             }
             return text;
-        });
+        }, sharedRegister);
         Sql.TextArea.PreviewTextInput += (_, e) =>
         {
             if (Vim.HandlesTextInput)

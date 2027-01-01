@@ -10,9 +10,12 @@ internal sealed class KeyboardShortcutsViewModel : ViewModelBase
     [
         new("Workspace", "F1", "Open keyboard shortcuts."),
         new("SQL", "Esc", "Cancel the current query or operation."),
-        new("Vim", "Ctrl+W then H / Left", "Move from the SQL editor or result grid to Database explorer."),
-        new("Vim", "Ctrl+W then L / Right", "Return to the previous editor or result focus from Database explorer."),
+        new("Vim", "Ctrl+W then H / Left", "Move from the SQL editor to Database explorer, from the result grid to Database explorer, or from the diff grid to the result grid."),
+        new("Vim", "Ctrl+W then L / Right", "Return from Database explorer to the previous panel, or move from the result grid to the diff grid."),
+        new("Vim", "Ctrl+W then J / Down", "Move from the SQL editor to the last focused result grid."),
+        new("Vim", "Ctrl+W then K / Up", "Move from either result grid to the SQL editor."),
         new("Vim", "j/k, gg/G, /, n/N", "Navigate and search the Database explorer table and view list."),
+        new("Vim", "Ctrl+V, y/yy, yiw/yaw, p/P", "The yank register is shared across the editor, result grid and explorer. Paste in the SQL editor; prefix a yank with \"+ to copy to the clipboard."),
         new("Database explorer", "Enter / Esc", "Leave table and view search and return to the object list."),
         new("Editor and grids", "Ctrl+plus / Ctrl+minus", "Increase or decrease the font size of the focused editor or grid."),
         new("Grids", "Ctrl+C", "Copy the selected cells.")

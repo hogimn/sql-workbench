@@ -11,7 +11,8 @@ internal sealed class EditorTabFactory(
     EditorTabActionFactory actionFactory,
     EditorZoomCoordinator editorZoom,
     SqlCompletionCoordinator completion,
-    WorkbenchShortcuts shortcuts)
+    WorkbenchShortcuts shortcuts,
+    VimRegisterStore registerStore)
 {
     public EditorTabViewModel Create(string sql, Profile? restoredProfile, bool inheritConnection)
     {
@@ -26,7 +27,8 @@ internal sealed class EditorTabFactory(
         var editor = new EditorTab(sql,
             editorTabs.UniqueTabTitle(connectionProfile?.Name ?? "SQL"),
             workspace.EditorFontSize,
-            database);
+            database,
+            registerStore);
         editor.Vim.SetEnabled(workspace.VimModeEnabled);
         editor.SetViewModel(new EditorTabViewModel(actionFactory.Create(editor), database, editor.Sql.Text, editor.Name));
         editorZoom.Bind(editor);

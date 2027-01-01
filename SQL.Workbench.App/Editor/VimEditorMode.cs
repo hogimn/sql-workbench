@@ -17,7 +17,7 @@ internal sealed class VimEditorMode
     private int visualAnchor;
     private TextViewPosition visualBlockAnchor;
     private int? preferredColumn;
-    private readonly VimBufferEdits edits = new();
+    private readonly VimBufferEdits edits;
     private bool previousOverstrike;
     private bool previousVirtualSpace;
     private char pendingCharacterCommand;
@@ -38,9 +38,10 @@ internal sealed class VimEditorMode
 
     public VimEditorMode(TextEditor editor, Action<string?> showMode, Action<string?>? showSearch = null,
         Action<IReadOnlyList<VimSearchMatch>>? showSearchMatches = null, Func<string, bool>? copyToClipboard = null,
-        Func<string?>? readClipboard = null)
+        Func<string?>? readClipboard = null, VimRegisterStore? registerStore = null)
     {
         this.editor = editor;
+        edits = new VimBufferEdits(registerStore);
         this.showMode = showMode;
         this.copyToClipboard = copyToClipboard;
         this.readClipboard = readClipboard;

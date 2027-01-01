@@ -14,9 +14,20 @@ internal readonly record struct VimRegister(string Text, bool Linewise, bool Blo
     }
 }
 
-internal sealed class VimBufferEdits
+internal sealed class VimRegisterStore
 {
-    public VimRegister? Register { get; private set; }
+    public VimRegister? Register { get; set; }
+}
+
+internal sealed class VimBufferEdits(VimRegisterStore? sharedRegister = null)
+{
+    private readonly VimRegisterStore registerStore = sharedRegister ?? new VimRegisterStore();
+
+    public VimRegister? Register
+    {
+        get => registerStore.Register;
+        private set => registerStore.Register = value;
+    }
 
     public void EditCharacters(TextDocument document, int start, int end, char operation)
     {

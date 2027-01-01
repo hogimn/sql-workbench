@@ -123,7 +123,7 @@ public sealed partial class WorkbenchSmokeTests
                     var filter = Assert.IsType<TextBox>(dialog.FindName("filter"));
                     Assert.True(grid.Items.Count > 10);
                     filter.Text = "Vim";
-                    Assert.Equal(3, grid.Items.Count);
+                    Assert.Equal(6, grid.Items.Count);
                     filter.Text = "Export grid to Excel";
                     Assert.Single(grid.Items);
                     filter.Text = "Find table or view";
@@ -171,7 +171,7 @@ public sealed partial class WorkbenchSmokeTests
     [Fact]
     public Task ExplorerFocusShortcutsFindAndReturnToTheObjectList() => RunOnUiAsync(() =>
     {
-        var objects = new ListBox();
+        var objects = new ListBox { SelectionMode = SelectionMode.Single };
         objects.Items.Add("EMPLOYEES");
         objects.Items.Add("DEPARTMENT_REPORT");
         var objectFilter = new TextBox();
@@ -203,6 +203,8 @@ public sealed partial class WorkbenchSmokeTests
         var shortcuts = new WorkbenchShortcuts();
         var coordinator = new ExplorerFocusCoordinator(explorerPane, objects, objectFilter,
             vimSearchBar, vimSearchPrompt, vimSearchInput, vimSearchStatus, shortcuts);
+        bool WindowCommand(Key key, ModifierKeys modifiers = ModifierKeys.None) =>
+            coordinator.HandleWindowCommand(editor, editor.Sql.IsKeyboardFocusWithin, key, modifiers);
 
         try
         {
@@ -231,17 +233,54 @@ public sealed partial class WorkbenchSmokeTests
 
             using var rows = new DataTable();
             rows.Columns.Add("ID", typeof(int));
-            rows.Rows.Add(1);
+            rows.Columns.Add("NOTE", typeof(string));
+            rows.Rows.Add(1, "first");
+            rows.Rows.Add(2, "second");
             editor.Results.ShowQueryResult(new QueryResult(rows, false, null), "select 1");
             window.UpdateLayout();
-            editor.Results.FocusVimGrid();
+            var resultGrid = Assert.IsType<DataGrid>(editor.Results.FindName("grid"));
+            var diffGrid = Assert.IsType<DataGrid>(editor.Results.FindName("diffDetailsGrid"));
+            Assert.IsType<CheckBox>(editor.Results.FindName("diffModeToggle")).IsChecked = true;
+            window.UpdateLayout();
+            editor.Results.FocusResultGrid();
             Assert.True(editor.Results.HasVimFocus);
-            Assert.True(coordinator.HandleWindowCommand(editor, editorFocused: false, Key.W, ModifierKeys.Control));
-            Assert.True(coordinator.HandleWindowCommand(editor, editorFocused: false, Key.Left, ModifierKeys.None));
+
+            Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
+            Assert.True(WindowCommand(Key.Right));
+            Assert.True(editor.Results.HasDiffDetailsFocus);
+
+            Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
+            Assert.True(WindowCommand(Key.Up));
+            Assert.True(editor.Sql.IsKeyboardFocusWithin);
+            Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
+            Assert.True(WindowCommand(Key.Down));
+            Assert.True(editor.Results.HasDiffDetailsFocus);
+
+            Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
+            Assert.True(WindowCommand(Key.Left));
+            Assert.True(resultGrid.IsKeyboardFocusWithin);
+            Assert.False(editor.Results.HasDiffDetailsFocus);
+
+            Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
+            Assert.True(WindowCommand(Key.Up));
+            Assert.True(editor.Sql.IsKeyboardFocusWithin);
+            Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
+            Assert.True(WindowCommand(Key.Down));
+            Assert.True(resultGrid.IsKeyboardFocusWithin);
+
+            Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
+            Assert.True(WindowCommand(Key.Right));
+            Assert.True(diffGrid.IsKeyboardFocusWithin);
+            Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
+            Assert.True(WindowCommand(Key.Left));
+            Assert.True(resultGrid.IsKeyboardFocusWithin);
+
+            Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
+            Assert.True(WindowCommand(Key.Left));
             Assert.True(objects.IsKeyboardFocusWithin);
-            Assert.True(coordinator.HandleWindowCommand(editor, editorFocused: false, Key.W, ModifierKeys.Control));
-            Assert.True(coordinator.HandleWindowCommand(editor, editorFocused: false, Key.Right, ModifierKeys.None));
-            Assert.True(editor.Results.HasVimFocus);
+            Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
+            Assert.True(WindowCommand(Key.Right));
+            Assert.True(resultGrid.IsKeyboardFocusWithin);
         }
         finally
         {
@@ -254,7 +293,7 @@ public sealed partial class WorkbenchSmokeTests
     [Fact]
     public Task ExplorerObjectListSupportsVimNavigationSearchAndJumps() => RunOnUiAsync(() =>
     {
-        var objects = new ListBox();
+        var objects = new ListBox { SelectionMode = SelectionMode.Single };
         foreach (string name in new[]
         {
             "ALPHA", "BETA", "DELTA", "GAMMA", "OMEGA", "THETA", "IOTA", "KAPPA", "LAMBDA", "MU", "NU", "OMICRON"
@@ -425,6 +464,209 @@ public sealed partial class WorkbenchSmokeTests
         {
             window.Close();
             editor.ExecutionState.Dispose();
+        }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ExplorerListSupportsVimYanksVisualBlockAndClipboardRegister() => RunOnUiAsync(() =>
+    {
+        var objects = new ListBox { SelectionMode = SelectionMode.Single };
+        objects.Items.Add("ALPHA BETA");
+        objects.Items.Add("GAMMA DELTA");
+        objects.Items.Add("OMEGA THETA");
+        var objectFilter = new TextBox();
+        var vimSearchBar = new StackPanel { Visibility = Visibility.Collapsed };
+        var vimSearchPrompt = new Label { Content = "/" };
+        var vimSearchInput = new TextBox();
+        var vimSearchStatus = new TextBlock();
+        vimSearchBar.Children.Add(vimSearchPrompt);
+        vimSearchBar.Children.Add(vimSearchInput);
+        vimSearchBar.Children.Add(vimSearchStatus);
+        var explorerLayout = new DockPanel();
+        DockPanel.SetDock(objectFilter, Dock.Top);
+        DockPanel.SetDock(vimSearchBar, Dock.Bottom);
+        explorerLayout.Children.Add(objectFilter);
+        explorerLayout.Children.Add(vimSearchBar);
+        explorerLayout.Children.Add(objects);
+        var explorerPane = new System.Windows.Controls.Border { Child = explorerLayout };
+        var registerStore = new VimRegisterStore();
+        var editor = new EditorTab("select 1", "SQL", 15, new TabConnectionState(null, null), registerStore);
+        editor.Vim.SetEnabled(true);
+        var window = new Window { Content = explorerPane, Width = 400, Height = 300, ShowInTaskbar = false, Opacity = 0 };
+        string? clipboard = null;
+        var coordinator = new ExplorerFocusCoordinator(explorerPane, objects, objectFilter,
+            vimSearchBar, vimSearchPrompt, vimSearchInput, vimSearchStatus, new WorkbenchShortcuts(),
+            text => { clipboard = text; return true; }, registerStore);
+
+        bool KeyDown(Key key, ModifierKeys modifiers = ModifierKeys.None) =>
+            coordinator.HandleWindowCommand(editor, editorFocused: false, key, modifiers);
+        void ClipboardRegister() =>
+            Assert.True(KeyDown(Key.OemQuotes, ModifierKeys.Shift) && KeyDown(Key.OemPlus, ModifierKeys.Shift));
+        void TextInput(string text)
+        {
+            var composition = new TextComposition(InputManager.Current, objects, text);
+            objects.RaiseEvent(new TextCompositionEventArgs(InputManager.Current.PrimaryKeyboardDevice, composition)
+            {
+                RoutedEvent = TextCompositionManager.PreviewTextInputEvent
+            });
+        }
+
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            coordinator.FocusObjects(() => { });
+
+            ClipboardRegister();
+            Assert.True(KeyDown(Key.Y));
+            Assert.True(KeyDown(Key.I));
+            Assert.True(KeyDown(Key.W));
+            Assert.Equal("ALPHA", clipboard);
+
+            ClipboardRegister();
+            Assert.True(KeyDown(Key.Y));
+            Assert.True(KeyDown(Key.A));
+            Assert.True(KeyDown(Key.W));
+            Assert.Equal("ALPHA ", clipboard);
+
+            ClipboardRegister();
+            Assert.True(KeyDown(Key.Y));
+            Assert.True(KeyDown(Key.F));
+            TextInput("B");
+            Assert.Equal("ALPHA B", clipboard);
+
+            Assert.True(KeyDown(Key.Y));
+            Assert.True(KeyDown(Key.Y));
+            Assert.Equal("ALPHA BETA", coordinator.RegisterText);
+            Assert.Equal("ALPHA B", clipboard);
+
+            Assert.True(editor.Vim.HandleKey(Key.P, ModifierKeys.None));
+            Assert.Contains("ALPHA BETA", editor.Sql.Text);
+            editor.Sql.CaretOffset = 0;
+            Assert.True(editor.Vim.HandleKey(Key.Y, ModifierKeys.None));
+            Assert.True(editor.Vim.HandleKey(Key.Y, ModifierKeys.None));
+            Assert.Equal("select 1", coordinator.RegisterText);
+
+            ClipboardRegister();
+            Assert.True(KeyDown(Key.Y));
+            Assert.True(KeyDown(Key.Y));
+            Assert.Equal("ALPHA BETA", clipboard);
+
+            Assert.True(KeyDown(Key.V, ModifierKeys.Control));
+            Assert.True(KeyDown(Key.J));
+            Assert.Single(objects.SelectedItems);
+            ClipboardRegister();
+            Assert.True(KeyDown(Key.Y));
+            Assert.Equal("GAMMA DELTA", clipboard);
+            Assert.Single(objects.SelectedItems);
+
+            Assert.True(KeyDown(Key.V, ModifierKeys.Control));
+            Assert.True(KeyDown(Key.J));
+            Assert.Single(objects.SelectedItems);
+            Assert.True(KeyDown(Key.C, ModifierKeys.Control));
+            Assert.Single(objects.SelectedItems);
+            Assert.Equal("GAMMA DELTA", clipboard);
+        }
+        finally
+        {
+            window.Close();
+            editor.ExecutionState.Dispose();
+        }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ResultGridSupportsVimYanksVisualBlockAndClipboardRegister() => RunOnUiAsync(() =>
+    {
+        using var execution = new EditorExecutionState();
+        string? clipboard = null;
+        var registerStore = new VimRegisterStore();
+        var pane = new QueryResultsPane(execution, text => { clipboard = text; return true; }, registerStore);
+        var editor = new TextEditor { Text = "SELECT 1" };
+        var vim = new VimEditorMode(editor, _ => { }, registerStore: registerStore);
+        vim.SetEnabled(true);
+        var window = new Window { Content = pane, Width = 800, Height = 400, ShowInTaskbar = false, Opacity = 0 };
+        using var rows = new DataTable();
+        rows.Columns.Add("NAME", typeof(string));
+        rows.Columns.Add("ID", typeof(int));
+        rows.Rows.Add("ALPHA BETA", 1);
+        rows.Rows.Add("GAMMA DELTA", 2);
+
+        bool KeyDown(Key key, ModifierKeys modifiers = ModifierKeys.None) => pane.HandleVimKey(key, modifiers);
+        void ClipboardRegister() =>
+            Assert.True(KeyDown(Key.OemQuotes, ModifierKeys.Shift) && KeyDown(Key.OemPlus, ModifierKeys.Shift));
+        void TextInput(string text)
+        {
+            var grid = Assert.IsType<DataGrid>(pane.FindName("grid"));
+            var composition = new TextComposition(InputManager.Current, grid, text);
+            grid.RaiseEvent(new TextCompositionEventArgs(InputManager.Current.PrimaryKeyboardDevice, composition)
+            {
+                RoutedEvent = TextCompositionManager.PreviewTextInputEvent
+            });
+        }
+
+        try
+        {
+            window.Show();
+            pane.ShowQueryResult(new QueryResult(rows, false, null), "select");
+            window.UpdateLayout();
+            pane.FocusVimGrid();
+
+            ClipboardRegister();
+            Assert.True(KeyDown(Key.Y));
+            Assert.True(KeyDown(Key.I));
+            Assert.True(KeyDown(Key.W));
+            Assert.Equal("ALPHA", clipboard);
+
+            ClipboardRegister();
+            Assert.True(KeyDown(Key.Y));
+            Assert.True(KeyDown(Key.A));
+            Assert.True(KeyDown(Key.W));
+            Assert.Equal("ALPHA ", clipboard);
+
+            ClipboardRegister();
+            Assert.True(KeyDown(Key.Y));
+            Assert.True(KeyDown(Key.F));
+            TextInput("B");
+            Assert.Equal("ALPHA B", clipboard);
+
+            Assert.True(KeyDown(Key.Y));
+            Assert.True(KeyDown(Key.Y));
+            Assert.Equal("ALPHA BETA\t1", pane.VimRegisterText);
+            Assert.Equal("ALPHA B", clipboard);
+
+            Assert.True(vim.HandleKey(Key.P, ModifierKeys.None));
+            Assert.Contains("ALPHA BETA\t1", editor.Text);
+            editor.CaretOffset = 0;
+            Assert.True(vim.HandleKey(Key.Y, ModifierKeys.None));
+            Assert.True(vim.HandleKey(Key.Y, ModifierKeys.None));
+            Assert.Equal("SELECT 1", pane.VimRegisterText);
+
+            ClipboardRegister();
+            Assert.True(KeyDown(Key.Y));
+            Assert.True(KeyDown(Key.Y));
+            Assert.Equal("ALPHA BETA\t1", clipboard);
+
+            Assert.True(KeyDown(Key.V, ModifierKeys.Control));
+            Assert.True(KeyDown(Key.J));
+            Assert.True(KeyDown(Key.L));
+            var grid = Assert.IsType<DataGrid>(pane.FindName("grid"));
+            Assert.Equal(4, grid.SelectedCells.Count);
+            ClipboardRegister();
+            Assert.True(KeyDown(Key.Y));
+            Assert.Equal($"ALPHA BETA\t1{Environment.NewLine}GAMMA DELTA\t2", clipboard);
+            Assert.Single(grid.SelectedCells);
+
+            Assert.True(KeyDown(Key.V, ModifierKeys.Control));
+            Assert.True(KeyDown(Key.H));
+            Assert.True(KeyDown(Key.C, ModifierKeys.Control));
+            Assert.Single(grid.SelectedCells);
+            Assert.Equal($"ALPHA BETA\t1{Environment.NewLine}GAMMA DELTA\t2", clipboard);
+        }
+        finally
+        {
+            window.Close();
         }
         return Task.CompletedTask;
     });

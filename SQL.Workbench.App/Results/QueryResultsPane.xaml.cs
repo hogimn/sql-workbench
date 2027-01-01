@@ -26,11 +26,17 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
     public bool IsConnected { get => viewModel.IsConnected; set => viewModel.IsConnected = value; }
     public string Feedback { get => viewModel.Feedback; set => viewModel.Feedback = value; }
 
-    public QueryResultsPane(EditorExecutionState executionState)
+    public QueryResultsPane(EditorExecutionState executionState, Func<string, bool>? copyToClipboard = null,
+        VimRegisterStore? registerStore = null)
     {
         viewModel = new QueryResultsViewModel(executionState);
         diffDetailsView = new ListCollectionView(diffDifferences);
         InitializeComponent();
+        grid.GotKeyboardFocus += (_, _) => lastFocusedDiffDetails = false;
+        diffDetailsGrid.GotKeyboardFocus += (_, _) => lastFocusedDiffDetails = true;
+        VimRegisterStore sharedRegister = registerStore ?? new VimRegisterStore();
+        resultCopy = CreateCopyState(grid, copyToClipboard, sharedRegister);
+        diffCopy = CreateCopyState(diffDetailsGrid, copyToClipboard, sharedRegister);
         DataContext = viewModel;
         diffDetailsView.Filter = MatchesDiffFilter;
         diffDetailsGrid.ItemsSource = diffDetailsView;

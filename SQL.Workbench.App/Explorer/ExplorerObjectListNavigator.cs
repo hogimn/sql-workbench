@@ -1,8 +1,10 @@
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows;
+using ICSharpCode.AvalonEdit.Document;
 using SqlWorkbench.DatabaseProviders.Contracts;
 using SqlWorkbench.Editor;
+using SqlWorkbench.Mvvm;
 
 namespace SqlWorkbench.Explorer;
 
@@ -14,6 +16,7 @@ internal sealed class ExplorerObjectListNavigator
     private readonly Label vimSearchPrompt;
     private readonly TextBox vimSearchInput;
     private readonly TextBlock vimSearchStatus;
+    private readonly VimReadOnlyCopyController copyController;
     private string searchTerm = "";
     private int searchDirection = 1;
     private int count;
@@ -31,9 +34,13 @@ internal sealed class ExplorerObjectListNavigator
     private int filterSearchOriginIndex;
     private readonly List<ListLocation> jumps = [];
     private int jumpIndex = -1;
+    private int currentIndex = -1;
+
+    public string RegisterText => copyController.RegisterText;
 
     public ExplorerObjectListNavigator(ListBox objects, TextBox objectFilter, StackPanel vimSearchBar,
-        Label vimSearchPrompt, TextBox vimSearchInput, TextBlock vimSearchStatus)
+        Label vimSearchPrompt, TextBox vimSearchInput, TextBlock vimSearchStatus,
+        Func<string, bool>? copyToClipboard = null, VimRegisterStore? registerStore = null)
     {
         this.objects = objects;
         this.objectFilter = objectFilter;
@@ -42,10 +49,14 @@ internal sealed class ExplorerObjectListNavigator
         this.vimSearchInput = vimSearchInput;
         this.vimSearchStatus = vimSearchStatus;
         objects.PreviewTextInput += HandleCharacterInput;
+        copyController = new VimReadOnlyCopyController(CurrentPosition,
+            YankMotion, YankVisual, ShowVisualSelection, copyToClipboard ?? WpfWorkbenchInteraction.TryCopyText,
+            registerStore);
     }
 
     public void BeginFilterSearch()
     {
+        copyController.CancelSelection();
         if (!filterSearchActive)
         {
             previousFilter = objectFilter.Text;
@@ -164,6 +175,11 @@ internal sealed class ExplorerObjectListNavigator
         {
             return false;
         }
+        if (copyController.HandleKey(key, modifiers))
+        {
+            ResetMotion();
+            return true;
+        }
 
         if (VimEditorMode.IsEscapeShortcut(key, modifiers))
         {
@@ -236,6 +252,10 @@ internal sealed class ExplorerObjectListNavigator
 
     public void HandleCharacterInput(object? sender, TextCompositionEventArgs e)
     {
+        if (copyController.HandleCharacterInput(e))
+        {
+            return;
+        }
         if (pendingCharacter == '\0')
         {
             return;
@@ -395,6 +415,7 @@ internal sealed class ExplorerObjectListNavigator
             return;
         }
 
+        currentIndex = index;
         if (recordJump)
         {
             RecordJump(jumpOrigin ?? CurrentLocation(objects.SelectedIndex),
@@ -402,6 +423,125 @@ internal sealed class ExplorerObjectListNavigator
         }
         objects.SelectedIndex = index;
         objects.ScrollIntoView(objects.Items[index]);
+        copyController.PositionChanged();
+    }
+
+    private VimRegister? YankMotion(VimYankRequest request)
+    {
+        int row = objects.SelectedIndex;
+        if (row < 0 || row >= objects.Items.Count)
+        {
+            return null;
+        }
+
+        if (request.Kind == VimYankKind.TextObject)
+        {
+            return CharacterRegister(YankTextObject(ItemText(objects.Items[row]), request.TextObject,
+                request.Around, request.Count));
+        }
+        if (request.Kind == VimYankKind.Line)
+        {
+            return LineRegister(CopyRows(row, Math.Min(objects.Items.Count - 1, row + request.Count - 1)));
+        }
+        if (request.Command is 'f' or 'F' or 't' or 'T')
+        {
+            return CharacterRegister(YankCharacter(ItemText(objects.Items[row]), request.Command,
+                request.Character, request.Count));
+        }
+
+        int target = request.Command switch
+        {
+            'j' or 'w' or 'e' => (int)Math.Min(objects.Items.Count - 1, (long)row + request.Count),
+            'k' or 'b' => Math.Max(0, row - request.Count),
+            'G' => objects.Items.Count - 1,
+            _ => row
+        };
+        return LineRegister(CopyRows(Math.Min(row, target), Math.Max(row, target)));
+    }
+
+    private VimRegister? YankVisual(VimReadOnlyVisualSelection selection) =>
+        selection.Row >= 0 && selection.Row < objects.Items.Count
+            ? LineRegister(CopyRows(selection.Row, selection.Row))
+            : null;
+
+    private static VimRegister? CharacterRegister(string? text) => text == null ? null : new VimRegister(text, Linewise: false);
+    private static VimRegister LineRegister(string text) => new(text, Linewise: true);
+
+    private void ShowVisualSelection(VimReadOnlyVisualSelection? selection)
+    {
+        if (selection == null)
+        {
+            objects.SelectedIndex = currentIndex >= 0 && currentIndex < objects.Items.Count ? currentIndex : -1;
+            return;
+        }
+
+        int row = selection.Value.Row;
+        if (row >= 0 && row < objects.Items.Count)
+        {
+            objects.SelectedIndex = row;
+            objects.ScrollIntoView(objects.Items[row]);
+        }
+    }
+
+    private (int Row, int Column) CurrentPosition()
+    {
+        if (!copyController.IsVisual && objects.SelectedIndex >= 0)
+        {
+            currentIndex = objects.SelectedIndex;
+        }
+        return (currentIndex, 0);
+    }
+
+    private string CopyRows(int first, int last)
+    {
+        if (objects.Items.Count == 0)
+        {
+            return "";
+        }
+        first = Math.Clamp(first, 0, objects.Items.Count - 1);
+        last = Math.Clamp(last, first, objects.Items.Count - 1);
+        return string.Join(Environment.NewLine,
+            Enumerable.Range(first, last - first + 1).Select(index => ItemText(objects.Items[index])));
+    }
+
+    private static string? YankTextObject(string value, char target, bool around, int repeat)
+    {
+        var document = new TextDocument(value);
+        return VimTextObjects.Find(document, 0, target, around, repeat) is { } range
+            ? document.GetText(range.Start, range.End - range.Start)
+            : null;
+    }
+
+    private static string? YankCharacter(string value, char command, string character, int repeat)
+    {
+        if (character.Length == 0)
+        {
+            return null;
+        }
+        bool forward = command is 'f' or 't';
+        int direction = forward ? 1 : -1;
+        int current = forward ? 0 : value.Length;
+        int remaining = repeat;
+        int target = -1;
+        while (remaining > 0)
+        {
+            int next = current + direction;
+            while (next >= 0 && next < value.Length &&
+                !value.AsSpan(next).StartsWith(character, StringComparison.CurrentCultureIgnoreCase))
+            {
+                next += direction;
+            }
+            if (next < 0 || next >= value.Length)
+            {
+                return null;
+            }
+            target = next;
+            current = next;
+            remaining--;
+        }
+        int start = forward ? 0 : command == 'T' ? target + character.Length : target;
+        int end = forward ? command == 't' ? target : target + character.Length : value.Length;
+        return end > start ? value[start..end] : null;
     }
 
     private void MoveJump(int distance)

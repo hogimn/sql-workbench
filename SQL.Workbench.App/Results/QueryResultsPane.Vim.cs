@@ -2,7 +2,9 @@ using System.Data;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using ICSharpCode.AvalonEdit.Document;
 using SqlWorkbench.Editor;
+using SqlWorkbench.Mvvm;
 
 namespace SqlWorkbench.Results;
 
@@ -10,10 +12,21 @@ internal sealed partial class QueryResultsPane
 {
     private readonly VimGridState resultVim = new();
     private readonly VimGridState diffVim = new();
+    private readonly VimReadOnlyCopyController resultCopy;
+    private readonly VimReadOnlyCopyController diffCopy;
     private DataGrid? vimSearchGrid;
+    private bool lastFocusedDiffDetails;
 
     private DataGrid VimGrid => HasDiffDetailsFocus ? diffDetailsGrid : grid;
     private VimGridState VimState => ReferenceEquals(VimGrid, grid) ? resultVim : diffVim;
+    private VimReadOnlyCopyController CopyState(DataGrid target) => ReferenceEquals(target, grid) ? resultCopy : diffCopy;
+    internal string VimRegisterText => CopyState(VimGrid).RegisterText;
+
+    private VimReadOnlyCopyController CreateCopyState(DataGrid target, Func<string, bool>? copyToClipboard,
+        VimRegisterStore registerStore) =>
+        new(() => CurrentVimPosition(target), request => YankVimMotion(target, request),
+            selection => YankVimVisual(target, selection), selection => ShowVimVisualSelection(target, selection),
+            copyToClipboard ?? TryCopyToClipboard, registerStore);
 
     public bool HasVimFocus => grid.IsKeyboardFocusWithin || vimSearchInput.IsKeyboardFocusWithin || HasDiffDetailsFocus;
 
@@ -25,8 +38,20 @@ internal sealed partial class QueryResultsPane
         }
     }
 
+    public void FocusResultGrid() => FocusVimGrid(grid);
+
+    public void FocusLastVimGrid()
+    {
+        if (viewModel.HasResult)
+        {
+            FocusVimGrid(lastFocusedDiffDetails && diffDetailsPane.Visibility == Visibility.Visible
+                ? diffDetailsGrid : grid);
+        }
+    }
+
     private void FocusVimGrid(DataGrid target)
     {
+        lastFocusedDiffDetails = ReferenceEquals(target, diffDetailsGrid);
         var state = ReferenceEquals(target, grid) ? resultVim : diffVim;
         var columns = VimColumns(target);
         if (target.Items.Count > 0 && columns.Length > 0)
@@ -43,6 +68,7 @@ internal sealed partial class QueryResultsPane
     public void RememberVimCell()
     {
         VimState.LastCell = VimState.SearchOrigin.IsValid ? VimState.SearchOrigin : VimGrid.CurrentCell;
+        CopyState(VimGrid).CancelSelection();
         ResetVimMotion();
         CloseVimSearch();
     }
@@ -82,6 +108,12 @@ internal sealed partial class QueryResultsPane
                 return true;
             }
             return false;
+        }
+
+        if (CopyState(VimGrid).HandleKey(key, modifiers))
+        {
+            ResetVimMotion();
+            return true;
         }
 
         if (VimEditorMode.IsEscapeShortcut(key, modifiers))
@@ -275,6 +307,10 @@ internal sealed partial class QueryResultsPane
 
     private void HandleVimCharacter(object sender, TextCompositionEventArgs e)
     {
+        if (CopyState(VimGrid).HandleCharacterInput(e))
+        {
+            return;
+        }
         char command = VimState.PendingCharacter;
         if (command == '\0')
         {
@@ -379,6 +415,263 @@ internal sealed partial class QueryResultsPane
         target.SelectedCells.Clear();
         target.SelectedCells.Add(cell);
         target.ScrollIntoView(item, column);
+        CopyState(target).PositionChanged();
+    }
+
+    private (int Row, int Column) CurrentVimPosition(DataGrid target) =>
+        VimCellPosition(target, target.CurrentCell, VimColumns(target));
+
+    private VimRegister? YankVimMotion(DataGrid target, VimYankRequest request)
+    {
+        var columns = VimColumns(target);
+        var (row, column) = CurrentVimPosition(target);
+        if (row < 0 || column < 0)
+        {
+            return null;
+        }
+
+        if (request.Kind == VimYankKind.TextObject)
+        {
+            return CharacterRegister(YankTextObject(VimCellText(target.Items[row], columns[column]),
+                request.TextObject, request.Around, request.Count));
+        }
+        if (request.Kind == VimYankKind.Line)
+        {
+            return LineRegister(CopyVimRows(target, row, Math.Min(target.Items.Count - 1, row + request.Count - 1)));
+        }
+        if (request.Command is 'f' or 'F' or 't' or 'T')
+        {
+            return CharacterRegister(YankCharacter(VimCellText(target.Items[row], columns[column]),
+                request.Command, request.Character, request.Count));
+        }
+
+        int lastRow = target.Items.Count - 1;
+        int lastColumn = columns.Length - 1;
+        if (request.Modifiers == ModifierKeys.Control && request.Key is Key.F or Key.B or Key.D or Key.U)
+        {
+            int page = VimPageRows();
+            int distance = request.Key is Key.D or Key.U ? Math.Max(1, page / 2) : page;
+            int destination = (int)Math.Clamp(row + (long)(request.Key is Key.F or Key.D ? distance : -distance) * request.Count,
+                0, lastRow);
+            return LineRegister(CopyVimRows(target, Math.Min(row, destination), Math.Max(row, destination)));
+        }
+        if (request.Key == Key.Home)
+        {
+            return CharacterRegister(CopyVimCells(target, row, 0, row, column, columns));
+        }
+        if (request.Key == Key.End)
+        {
+            return CharacterRegister(CopyVimCells(target, row, column, row, lastColumn, columns));
+        }
+        if (request.Key == Key.PageDown)
+        {
+            return LineRegister(CopyVimRows(target, row,
+                (int)Math.Min(lastRow, (long)row + (long)VimPageRows() * request.Count)));
+        }
+        if (request.Key == Key.PageUp)
+        {
+            return LineRegister(CopyVimRows(target, (int)Math.Max(0, row - (long)VimPageRows() * request.Count), row));
+        }
+
+        return request.Command switch
+        {
+            'j' => LineRegister(CopyVimRows(target, row, (int)Math.Min(lastRow, (long)row + request.Count))),
+            'k' => LineRegister(CopyVimRows(target, Math.Max(0, row - request.Count), row)),
+            'G' => LineRegister(CopyVimRows(target, row, lastRow)),
+            'h' => CharacterRegister(CopyVimCells(target, row, Math.Max(0, column - request.Count), row, column, columns)),
+            'l' => CharacterRegister(CopyVimCells(target, row, column, row,
+                (int)Math.Min(lastColumn, (long)column + request.Count), columns)),
+            '0' or '^' => CharacterRegister(CopyVimCells(target, row, 0, row, column, columns)),
+            '$' => CharacterRegister(CopyVimCells(target, row, column, row, lastColumn, columns)),
+            'w' or 'e' => CharacterRegister(YankTextObject(VimCellText(target.Items[row], columns[column]), 'w', false, request.Count)),
+            'b' => CharacterRegister(YankTextObject(VimCellText(target.Items[row], columns[column]), 'w', false, 1)),
+            '%' => CharacterRegister(YankMatchingBracket(VimCellText(target.Items[row], columns[column]))),
+            _ => null
+        };
+    }
+
+    private VimRegister? YankVimVisual(DataGrid target, VimReadOnlyVisualSelection selection)
+    {
+        var columns = VimColumns(target);
+        if (columns.Length == 0 || target.Items.Count == 0)
+        {
+            return null;
+        }
+
+        IEnumerable<(int Row, int Column)> cells = selection.Mode switch
+        {
+            VimReadOnlySelectionMode.Line => Enumerable.Range(
+                Math.Max(0, Math.Min(selection.AnchorRow, selection.Row)),
+                Math.Min(target.Items.Count - 1, Math.Max(selection.AnchorRow, selection.Row)) -
+                Math.Max(0, Math.Min(selection.AnchorRow, selection.Row)) + 1)
+                .SelectMany(row => Enumerable.Range(0, columns.Length).Select(column => (row, column))),
+            VimReadOnlySelectionMode.Block => Enumerable.Range(
+                Math.Max(0, Math.Min(selection.AnchorRow, selection.Row)),
+                Math.Min(target.Items.Count - 1, Math.Max(selection.AnchorRow, selection.Row)) -
+                Math.Max(0, Math.Min(selection.AnchorRow, selection.Row)) + 1)
+                .SelectMany(row => Enumerable.Range(
+                    Math.Max(0, Math.Min(selection.AnchorColumn, selection.Column)),
+                    Math.Min(columns.Length - 1, Math.Max(selection.AnchorColumn, selection.Column)) -
+                    Math.Max(0, Math.Min(selection.AnchorColumn, selection.Column)) + 1)
+                    .Select(column => (row, column))),
+            _ => VimCellRange(selection.AnchorRow, selection.AnchorColumn, selection.Row, selection.Column, columns.Length)
+        };
+        string text = CopyVimCells(target, cells, columns);
+        return selection.Mode switch
+        {
+            VimReadOnlySelectionMode.Line => new VimRegister(text, Linewise: true),
+            VimReadOnlySelectionMode.Block => new VimRegister(text, Linewise: false, Blockwise: true),
+            _ => new VimRegister(text, Linewise: false)
+        };
+    }
+
+    private static VimRegister? CharacterRegister(string? text) => text == null ? null : new VimRegister(text, Linewise: false);
+    private static VimRegister LineRegister(string text) => new(text, Linewise: true);
+
+    private void ShowVimVisualSelection(DataGrid target, VimReadOnlyVisualSelection? selection)
+    {
+        var columns = VimColumns(target);
+        target.SelectedCells.Clear();
+        IEnumerable<(int Row, int Column)> cells;
+        if (selection == null)
+        {
+            var (row, column) = CurrentVimPosition(target);
+            cells = row >= 0 && column >= 0 ? [(row, column)] : [];
+        }
+        else
+        {
+            var value = selection.Value;
+            cells = value.Mode switch
+            {
+                VimReadOnlySelectionMode.Line => GridRange(target, columns, value.AnchorRow, 0,
+                    value.Row, columns.Length - 1, linewise: true),
+                VimReadOnlySelectionMode.Block => GridRange(target, columns, value.AnchorRow, value.AnchorColumn,
+                    value.Row, value.Column, linewise: false),
+                _ => VimCellRange(value.AnchorRow, value.AnchorColumn, value.Row, value.Column, columns.Length)
+            };
+        }
+        foreach (var (row, column) in cells)
+        {
+            if (row >= 0 && row < target.Items.Count && column >= 0 && column < columns.Length)
+            {
+                target.SelectedCells.Add(new DataGridCellInfo(target.Items[row], columns[column]));
+            }
+        }
+    }
+
+    private string CopyVimRows(DataGrid target, int first, int last)
+    {
+        var columns = VimColumns(target);
+        return string.Join(Environment.NewLine, Enumerable.Range(first, last - first + 1)
+            .Select(row => string.Join("\t", columns.Select(column => VimCellText(target.Items[row], column)))));
+    }
+
+    private string CopyVimCells(DataGrid target, int firstRow, int firstColumn, int lastRow, int lastColumn,
+        DataGridColumn[] columns) =>
+        CopyVimCells(target, VimCellRange(firstRow, firstColumn, lastRow, lastColumn, columns.Length), columns);
+
+    private string CopyVimCells(DataGrid target, IEnumerable<(int Row, int Column)> cells, DataGridColumn[] columns) =>
+        string.Join(Environment.NewLine, cells.GroupBy(cell => cell.Row).OrderBy(row => row.Key)
+            .Select(row => string.Join("\t", row.OrderBy(cell => cell.Column)
+                .Select(cell => VimCellText(target.Items[cell.Row], columns[cell.Column])))));
+
+    private static IEnumerable<(int Row, int Column)> VimCellRange(int firstRow, int firstColumn, int lastRow,
+        int lastColumn, int columnCount)
+    {
+        int start = firstRow * columnCount + firstColumn;
+        int end = lastRow * columnCount + lastColumn;
+        for (int position = Math.Min(start, end); position <= Math.Max(start, end); position++)
+        {
+            yield return (position / columnCount, position % columnCount);
+        }
+    }
+
+    private static IEnumerable<(int Row, int Column)> GridRange(DataGrid target, DataGridColumn[] columns,
+        int anchorRow, int anchorColumn, int row, int column, bool linewise)
+    {
+        if (target.Items.Count == 0 || columns.Length == 0)
+        {
+            yield break;
+        }
+        int firstRow = Math.Clamp(Math.Min(anchorRow, row), 0, target.Items.Count - 1);
+        int lastRow = Math.Clamp(Math.Max(anchorRow, row), 0, target.Items.Count - 1);
+        int firstColumn = linewise ? 0 : Math.Clamp(Math.Min(anchorColumn, column), 0, columns.Length - 1);
+        int lastColumn = linewise ? columns.Length - 1 : Math.Clamp(Math.Max(anchorColumn, column), 0, columns.Length - 1);
+        for (int currentRow = firstRow; currentRow <= lastRow; currentRow++)
+        {
+            for (int currentColumn = firstColumn; currentColumn <= lastColumn; currentColumn++)
+            {
+                yield return (currentRow, currentColumn);
+            }
+        }
+    }
+
+    private static string? YankTextObject(string value, char target, bool around, int count)
+    {
+        var document = new TextDocument(value);
+        return VimTextObjects.Find(document, 0, target, around, count) is { } range
+            ? document.GetText(range.Start, range.End - range.Start)
+            : null;
+    }
+
+    private static string? YankCharacter(string value, char command, string character, int repeat)
+    {
+        if (character.Length == 0)
+        {
+            return null;
+        }
+        bool forward = command is 'f' or 't';
+        int direction = forward ? 1 : -1;
+        int current = forward ? 0 : value.Length;
+        int remaining = repeat;
+        int target = -1;
+        while (remaining > 0)
+        {
+            int next = current + direction;
+            while (next >= 0 && next < value.Length &&
+                !value.AsSpan(next).StartsWith(character, StringComparison.CurrentCultureIgnoreCase))
+            {
+                next += direction;
+            }
+            if (next < 0 || next >= value.Length)
+            {
+                return null;
+            }
+            target = next;
+            current = next;
+            remaining--;
+        }
+        int start = forward ? 0 : command == 'T' ? target + character.Length : target;
+        int end = forward ? command == 't' ? target : target + character.Length : value.Length;
+        return end > start ? value[start..end] : null;
+    }
+
+    private static string? YankMatchingBracket(string value)
+    {
+        var document = new TextDocument(value);
+        for (int start = 0; start < document.TextLength; start++)
+        {
+            if (document.GetCharAt(start) is not ('(' or '[' or '{' or ')' or ']' or '}'))
+            {
+                continue;
+            }
+            if (VimTextObjects.FindMatchingBracket(document, start) is { } target)
+            {
+                int first = Math.Min(start, target);
+                return document.GetText(first, Math.Abs(target - start) + 1);
+            }
+        }
+        return null;
+    }
+
+    private bool TryCopyToClipboard(string text)
+    {
+        if (WpfWorkbenchInteraction.TryCopyText(text))
+        {
+            return true;
+        }
+        Feedback = "Could not access the clipboard. Try again.";
+        return false;
     }
     private void RecordVimJump(DataGridCellInfo origin, DataGridCellInfo target)
     {

@@ -175,9 +175,18 @@ public sealed partial class WorkbenchSmokeTests
         objects.Items.Add("EMPLOYEES");
         objects.Items.Add("DEPARTMENT_REPORT");
         var objectFilter = new TextBox();
+        var vimSearchBar = new StackPanel { Visibility = Visibility.Collapsed };
+        var vimSearchPrompt = new Label { Content = "/" };
+        var vimSearchInput = new TextBox();
+        var vimSearchStatus = new TextBlock();
+        vimSearchBar.Children.Add(vimSearchPrompt);
+        vimSearchBar.Children.Add(vimSearchInput);
+        vimSearchBar.Children.Add(vimSearchStatus);
         var explorerLayout = new DockPanel();
         DockPanel.SetDock(objectFilter, Dock.Top);
+        DockPanel.SetDock(vimSearchBar, Dock.Bottom);
         explorerLayout.Children.Add(objectFilter);
+        explorerLayout.Children.Add(vimSearchBar);
         explorerLayout.Children.Add(objects);
         var explorerPane = new System.Windows.Controls.Border { Child = explorerLayout };
         var editor = new EditorTab("select 1", "SQL", 15, new TabConnectionState(null, null));
@@ -192,7 +201,8 @@ public sealed partial class WorkbenchSmokeTests
         layout.Children.Add(tabs);
         var window = new Window { Content = layout, Width = 1000, Height = 600, ShowInTaskbar = false, Opacity = 0 };
         var shortcuts = new WorkbenchShortcuts();
-        var coordinator = new ExplorerFocusCoordinator(explorerPane, objects, objectFilter, shortcuts);
+        var coordinator = new ExplorerFocusCoordinator(explorerPane, objects, objectFilter,
+            vimSearchBar, vimSearchPrompt, vimSearchInput, vimSearchStatus, shortcuts);
 
         try
         {
@@ -253,9 +263,20 @@ public sealed partial class WorkbenchSmokeTests
             objects.Items.Add(name);
         }
         var objectFilter = new TextBox();
-        var explorerPane = new System.Windows.Controls.Border { Child = new DockPanel() };
-        ((DockPanel)explorerPane.Child).Children.Add(objectFilter);
-        ((DockPanel)explorerPane.Child).Children.Add(objects);
+        var vimSearchBar = new StackPanel { Visibility = Visibility.Collapsed };
+        var vimSearchPrompt = new Label { Content = "/" };
+        var vimSearchInput = new TextBox();
+        var vimSearchStatus = new TextBlock();
+        vimSearchBar.Children.Add(vimSearchPrompt);
+        vimSearchBar.Children.Add(vimSearchInput);
+        vimSearchBar.Children.Add(vimSearchStatus);
+        var explorerLayout = new DockPanel();
+        DockPanel.SetDock(objectFilter, Dock.Top);
+        DockPanel.SetDock(vimSearchBar, Dock.Bottom);
+        explorerLayout.Children.Add(objectFilter);
+        explorerLayout.Children.Add(vimSearchBar);
+        explorerLayout.Children.Add(objects);
+        var explorerPane = new System.Windows.Controls.Border { Child = explorerLayout };
         var editor = new EditorTab("select 1", "SQL", 15, new TabConnectionState(null, null));
         editor.Vim.SetEnabled(true);
         var window = new Window
@@ -266,7 +287,8 @@ public sealed partial class WorkbenchSmokeTests
             ShowInTaskbar = false,
             Opacity = 0
         };
-        var coordinator = new ExplorerFocusCoordinator(explorerPane, objects, objectFilter, new WorkbenchShortcuts());
+        var coordinator = new ExplorerFocusCoordinator(explorerPane, objects, objectFilter,
+            vimSearchBar, vimSearchPrompt, vimSearchInput, vimSearchStatus, new WorkbenchShortcuts());
 
         bool KeyDown(Key key, ModifierKeys modifiers = ModifierKeys.None) =>
             coordinator.HandleWindowCommand(editor, editorFocused: false, key, modifiers);
@@ -338,10 +360,16 @@ public sealed partial class WorkbenchSmokeTests
             Assert.Equal(1, objects.SelectedIndex);
 
             Assert.True(KeyDown(Key.OemQuestion));
-            Assert.True(objectFilter.IsKeyboardFocusWithin);
-            objectFilter.Text = "TA";
+            Assert.True(vimSearchInput.IsKeyboardFocusWithin);
+            Assert.Equal(Visibility.Visible, vimSearchBar.Visibility);
+            Assert.Equal("", objectFilter.Text);
+            Assert.Equal(12, objects.Items.Count);
+            vimSearchInput.Text = "TA";
+            Assert.Equal(1, objects.SelectedIndex);
             Assert.True(coordinator.HandleShortcut(Key.Enter, ModifierKeys.None));
             Assert.Equal(2, objects.SelectedIndex);
+            Assert.Equal("", objectFilter.Text);
+            Assert.Equal(12, objects.Items.Count);
             Assert.True(KeyDown(Key.D2));
             Assert.True(KeyDown(Key.N));
             Assert.Equal(6, objects.SelectedIndex);
@@ -349,23 +377,35 @@ public sealed partial class WorkbenchSmokeTests
             Assert.Equal(5, objects.SelectedIndex);
 
             Assert.True(KeyDown(Key.OemQuestion));
-            objectFilter.Text = "GAMMA";
+            vimSearchInput.Text = "GAMMA";
             Assert.True(coordinator.HandleShortcut(Key.Enter, ModifierKeys.None));
             Assert.Equal(3, objects.SelectedIndex);
             Assert.True(KeyDown(Key.O, ModifierKeys.Control));
             Assert.Equal(5, objects.SelectedIndex);
-            Assert.Equal("TA", objectFilter.Text);
+            Assert.Equal("", objectFilter.Text);
             Assert.True(KeyDown(Key.I, ModifierKeys.Control));
-            Assert.Equal("GAMMA", objectFilter.Text);
+            Assert.Equal("", objectFilter.Text);
             Assert.Equal(3, objects.SelectedIndex);
             Assert.True(KeyDown(Key.N));
             Assert.Equal(3, objects.SelectedIndex);
             Assert.True(KeyDown(Key.N, ModifierKeys.Shift));
             Assert.Equal(3, objects.SelectedIndex);
 
-            Assert.True(KeyDown(Key.OemQuestion));
-            objectFilter.Text = "DELTA";
+            Assert.True(KeyDown(Key.OemQuestion, ModifierKeys.Shift));
+            Assert.Equal("?", vimSearchPrompt.Content);
+            vimSearchInput.Text = "DELTA";
             Assert.True(coordinator.HandleShortcut(Key.Enter, ModifierKeys.None));
+            Assert.Equal(2, objects.SelectedIndex);
+            Assert.Equal("", objectFilter.Text);
+
+            Assert.True(KeyDown(Key.OemQuestion));
+            vimSearchInput.Text = "NO_MATCH";
+            Assert.True(coordinator.HandleShortcut(Key.Enter, ModifierKeys.None));
+            Assert.True(vimSearchInput.IsKeyboardFocusWithin);
+            Assert.Equal("No matching objects.", vimSearchStatus.Text);
+            Assert.Equal(12, objects.Items.Count);
+            Assert.True(coordinator.HandleShortcut(Key.Escape, ModifierKeys.None));
+            Assert.True(objects.IsKeyboardFocusWithin);
             Assert.Equal(2, objects.SelectedIndex);
 
             Assert.True(KeyDown(Key.F));

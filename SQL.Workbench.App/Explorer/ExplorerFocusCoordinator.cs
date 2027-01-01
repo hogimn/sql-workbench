@@ -10,9 +10,14 @@ internal sealed class ExplorerFocusCoordinator(
     FrameworkElement explorerPane,
     ListBox objects,
     TextBox objectFilter,
+    StackPanel vimSearchBar,
+    Label vimSearchPrompt,
+    TextBox vimSearchInput,
+    TextBlock vimSearchStatus,
     WorkbenchShortcuts shortcuts)
 {
-    private readonly ExplorerObjectListNavigator listNavigator = new(objects, objectFilter);
+    private readonly ExplorerObjectListNavigator listNavigator =
+        new(objects, objectFilter, vimSearchBar, vimSearchPrompt, vimSearchInput, vimSearchStatus);
     private EditorTab? pendingVimWindowCommand;
     private Action? restorePreviousLocation;
 
@@ -28,14 +33,25 @@ internal sealed class ExplorerFocusCoordinator(
         if (shortcuts.Matches(ShortcutAction.FindExplorerObject, key, modifiers))
         {
             pendingVimWindowCommand = null;
-            listNavigator.BeginSearch();
+            listNavigator.CancelVimSearch();
+            listNavigator.BeginFilterSearch();
+            return true;
+        }
+
+        if (vimSearchInput.IsKeyboardFocusWithin && modifiers == ModifierKeys.None && key is (Key.Enter or Key.Escape))
+        {
+            pendingVimWindowCommand = null;
+            if (listNavigator.CompleteSearch(accept: key == Key.Enter))
+            {
+                objects.Focus();
+            }
             return true;
         }
 
         if (objectFilter.IsKeyboardFocusWithin && modifiers == ModifierKeys.None && key is (Key.Enter or Key.Escape))
         {
             pendingVimWindowCommand = null;
-            listNavigator.CompleteSearch(accept: key == Key.Enter);
+            listNavigator.CompleteFilterSearch(accept: key == Key.Enter);
             if (objects.SelectedIndex < 0 && objects.Items.Count > 0)
             {
                 objects.SelectedIndex = 0;

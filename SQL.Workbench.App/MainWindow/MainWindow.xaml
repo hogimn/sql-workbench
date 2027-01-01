@@ -95,6 +95,14 @@
                             </DataGrid.Columns>
                         </DataGrid>
                     </StackPanel>
+                    <StackPanel x:Name="ObjectVimSearchBar" DockPanel.Dock="Bottom" Orientation="Horizontal"
+                                Margin="0,4,0,0" Visibility="Collapsed">
+                        <Label x:Name="ObjectVimSearchPrompt" Content="/" Target="{Binding ElementName=ObjectVimSearchInput}"
+                               Padding="0,0,6,0" VerticalAlignment="Center"/>
+                        <TextBox x:Name="ObjectVimSearchInput" MinWidth="150" AutomationProperties.Name="Find in table and view list"/>
+                        <TextBlock x:Name="ObjectVimSearchStatus" Margin="8,0,0,0" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource WorkbenchMutedText}" AutomationProperties.LiveSetting="Polite"/>
+                    </StackPanel>
                     <ListBox x:Name="Objects" ItemsSource="{Binding Explorer.Objects}"
                              SelectedItem="{Binding Explorer.SelectedObject, Mode=TwoWay}" DisplayMemberPath="Label">
                         <ListBox.InputBindings>

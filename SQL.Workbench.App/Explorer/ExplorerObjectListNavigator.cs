@@ -1,5 +1,6 @@
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows;
 using SqlWorkbench.DatabaseProviders.Contracts;
 using SqlWorkbench.Editor;
 
@@ -8,7 +9,11 @@ namespace SqlWorkbench.Explorer;
 internal sealed class ExplorerObjectListNavigator
 {
     private readonly ListBox objects;
-    private readonly TextBox searchInput;
+    private readonly TextBox objectFilter;
+    private readonly StackPanel vimSearchBar;
+    private readonly Label vimSearchPrompt;
+    private readonly TextBox vimSearchInput;
+    private readonly TextBlock vimSearchStatus;
     private string searchTerm = "";
     private int searchDirection = 1;
     private int count;
@@ -16,26 +21,65 @@ internal sealed class ExplorerObjectListNavigator
     private char pendingCharacter;
     private int characterCount;
     private bool searchActive;
-    private string previousFilter = "";
     private object? searchOriginItem;
     private int searchOriginIndex;
     private int searchPromptDirection = 1;
     private int searchPromptCount = 1;
+    private bool filterSearchActive;
+    private string previousFilter = "";
+    private object? filterSearchOriginItem;
+    private int filterSearchOriginIndex;
     private readonly List<ListLocation> jumps = [];
     private int jumpIndex = -1;
 
-    public ExplorerObjectListNavigator(ListBox objects, TextBox searchInput)
+    public ExplorerObjectListNavigator(ListBox objects, TextBox objectFilter, StackPanel vimSearchBar,
+        Label vimSearchPrompt, TextBox vimSearchInput, TextBlock vimSearchStatus)
     {
         this.objects = objects;
-        this.searchInput = searchInput;
+        this.objectFilter = objectFilter;
+        this.vimSearchBar = vimSearchBar;
+        this.vimSearchPrompt = vimSearchPrompt;
+        this.vimSearchInput = vimSearchInput;
+        this.vimSearchStatus = vimSearchStatus;
         objects.PreviewTextInput += HandleCharacterInput;
+    }
+
+    public void BeginFilterSearch()
+    {
+        if (!filterSearchActive)
+        {
+            previousFilter = objectFilter.Text;
+            filterSearchOriginItem = objects.SelectedItem;
+            filterSearchOriginIndex = objects.SelectedIndex;
+            filterSearchActive = true;
+        }
+        objectFilter.Focus();
+        objectFilter.SelectAll();
+    }
+
+    public void CompleteFilterSearch(bool accept)
+    {
+        if (!filterSearchActive)
+        {
+            return;
+        }
+        if (!accept)
+        {
+            objectFilter.Text = previousFilter;
+            int oldIndex = objects.Items.IndexOf(filterSearchOriginItem);
+            int restoreIndex = oldIndex >= 0 ? oldIndex : filterSearchOriginIndex;
+            if (restoreIndex >= 0 && restoreIndex < objects.Items.Count)
+            {
+                Select(restoreIndex);
+            }
+        }
+        filterSearchActive = false;
     }
 
     public void BeginSearch(int direction = 1, int repeat = 1)
     {
         if (!searchActive)
         {
-            previousFilter = searchInput.Text;
             searchOriginItem = objects.SelectedItem;
             searchOriginIndex = objects.SelectedIndex;
             searchActive = true;
@@ -43,45 +87,74 @@ internal sealed class ExplorerObjectListNavigator
         searchPromptDirection = direction;
         searchPromptCount = Math.Max(1, repeat);
         ResetMotion();
-        searchInput.Focus();
-        searchInput.SelectAll();
+        vimSearchPrompt.Content = direction > 0 ? "/" : "?";
+        vimSearchStatus.Text = "";
+        vimSearchInput.Text = searchTerm;
+        vimSearchBar.Visibility = Visibility.Visible;
+        vimSearchInput.Focus();
+        vimSearchInput.SelectAll();
     }
 
-    public void CompleteSearch(bool accept)
+    public bool CompleteSearch(bool accept)
     {
         if (!searchActive)
         {
-            return;
+            return true;
         }
 
         if (!accept)
         {
-            searchInput.Text = previousFilter;
-            int oldIndex = objects.Items.IndexOf(searchOriginItem);
-            if (oldIndex >= 0)
-            {
-                Select(oldIndex);
-            }
-            searchActive = false;
-            return;
+            RestoreSearchOrigin();
+            CloseSearch();
+            return true;
         }
 
-        searchTerm = searchInput.Text;
-        searchDirection = searchPromptDirection;
-        searchActive = false;
-        var jumpOrigin = new ListLocation(previousFilter, searchOriginItem, searchOriginIndex);
+        string requested = vimSearchInput.Text;
+        if (requested.Length == 0)
+        {
+            CloseSearch();
+            return true;
+        }
+
         int origin = objects.Items.IndexOf(searchOriginItem);
         if (origin < 0)
         {
-            origin = searchDirection > 0 ? -1 : objects.Items.Count;
+            origin = searchPromptDirection > 0 ? -1 : objects.Items.Count;
         }
-        if (searchTerm.Length > 0)
+        if (!Find(requested, searchPromptDirection, origin, searchPromptCount, recordJump: true,
+                jumpOrigin: new ListLocation(objectFilter.Text, searchOriginItem, searchOriginIndex)))
         {
-            Find(searchTerm, searchDirection, origin, searchPromptCount, recordJump: true, jumpOrigin: jumpOrigin);
+            vimSearchStatus.Text = "No matching objects.";
+            vimSearchInput.Focus();
+            return false;
         }
-        else if (origin >= 0 && origin < objects.Items.Count)
+        searchTerm = requested;
+        searchDirection = searchPromptDirection;
+        CloseSearch();
+        return true;
+    }
+
+    private void RestoreSearchOrigin()
+    {
+        int oldIndex = objects.Items.IndexOf(searchOriginItem);
+        int restoreIndex = oldIndex >= 0 ? oldIndex : searchOriginIndex;
+        if (restoreIndex >= 0 && restoreIndex < objects.Items.Count)
         {
-            Select(origin);
+            Select(restoreIndex);
+        }
+    }
+
+    private void CloseSearch()
+    {
+        searchActive = false;
+        vimSearchBar.Visibility = Visibility.Collapsed;
+    }
+
+    public void CancelVimSearch()
+    {
+        if (searchActive)
+        {
+            CompleteSearch(accept: false);
         }
     }
 
@@ -325,7 +398,7 @@ internal sealed class ExplorerObjectListNavigator
         if (recordJump)
         {
             RecordJump(jumpOrigin ?? CurrentLocation(objects.SelectedIndex),
-                new ListLocation(searchInput.Text, objects.Items[index], index));
+                new ListLocation(objectFilter.Text, objects.Items[index], index));
         }
         objects.SelectedIndex = index;
         objects.ScrollIntoView(objects.Items[index]);
@@ -341,9 +414,9 @@ internal sealed class ExplorerObjectListNavigator
             {
                 jumpIndex = index;
                 ListLocation location = jumps[index];
-                if (searchInput.Text != location.Filter)
+                if (objectFilter.Text != location.Filter)
                 {
-                    searchInput.Text = location.Filter;
+                    objectFilter.Text = location.Filter;
                 }
                 if (objects.Items.Count == 0)
                 {
@@ -356,7 +429,7 @@ internal sealed class ExplorerObjectListNavigator
         }
     }
 
-    private ListLocation CurrentLocation(int index) => new(searchInput.Text,
+    private ListLocation CurrentLocation(int index) => new(objectFilter.Text,
         index >= 0 && index < objects.Items.Count ? objects.Items[index] : null, index);
 
     private void RecordJump(ListLocation origin, ListLocation target)

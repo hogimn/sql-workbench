@@ -1,5 +1,6 @@
 using System.Windows.Input;
 using ICSharpCode.AvalonEdit;
+using ICSharpCode.AvalonEdit.Editing;
 using SqlWorkbench.Editor;
 using Xunit;
 
@@ -7,6 +8,88 @@ namespace SqlWorkbench.AppTests;
 
 public sealed partial class WorkbenchSmokeTests
 {
+    [Fact]
+    public Task VimCtrlVSelectsAndDeletesAVisualBlock() => RunOnUiAsync(() =>
+    {
+        var editor = new TextEditor { Text = "alpha\nbravo\ncharlie", CaretOffset = 1 };
+        string? mode = null;
+        var vim = new VimEditorMode(editor, value => mode = value);
+        vim.SetEnabled(true);
+
+        Assert.True(vim.HandleKey(Key.V, ModifierKeys.Control));
+        Assert.Equal("Vim: VISUAL BLOCK", mode);
+        Assert.True(vim.HandleKey(Key.L, ModifierKeys.None));
+        Assert.True(vim.HandleKey(Key.J, ModifierKeys.None));
+        var selection = Assert.IsType<RectangleSelection>(editor.TextArea.Selection);
+        Assert.Equal("lp\r\nra", selection.GetText());
+
+        Assert.True(vim.HandleKey(Key.D, ModifierKeys.None));
+        Assert.Equal("aha\nbvo\ncharlie", editor.Text);
+        Assert.Equal("Vim: NORMAL", mode);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task VimVisualBlockInsertRepeatsTextOnEverySelectedLine() => RunOnUiAsync(() =>
+    {
+        var editor = new TextEditor { Text = "alpha\nbravo\ncharlie", CaretOffset = 1 };
+        var vim = new VimEditorMode(editor, _ => { });
+        vim.SetEnabled(true);
+        Assert.True(vim.HandleKey(Key.V, ModifierKeys.Control));
+        Assert.True(vim.HandleKey(Key.L, ModifierKeys.None));
+        Assert.True(vim.HandleKey(Key.J, ModifierKeys.None));
+        Assert.True(vim.HandleKey(Key.I, ModifierKeys.Shift));
+
+        editor.Document.Insert(editor.CaretOffset, "X");
+        editor.CaretOffset++;
+        Assert.True(vim.HandleKey(Key.Escape, ModifierKeys.None));
+
+        Assert.Equal("aXlpha\nbXravo\ncharlie", editor.Text);
+        Assert.True(vim.IsNormal);
+        Assert.True(vim.HandleKey(Key.U, ModifierKeys.None));
+        Assert.Equal("alpha\nbravo\ncharlie", editor.Text);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task VimVisualBlockYankAndPasteKeepsItsRowsAndColumns() => RunOnUiAsync(() =>
+    {
+        var editor = new TextEditor { Text = "abcde\nfghij\nklmno", CaretOffset = 1 };
+        var vim = new VimEditorMode(editor, _ => { });
+        vim.SetEnabled(true);
+        Assert.True(vim.HandleKey(Key.V, ModifierKeys.Control));
+        Assert.True(vim.HandleKey(Key.L, ModifierKeys.None));
+        Assert.True(vim.HandleKey(Key.J, ModifierKeys.None));
+        Assert.True(vim.HandleKey(Key.Y, ModifierKeys.None));
+        Assert.Equal("abcde\nfghij\nklmno", editor.Text);
+
+        Assert.True(vim.HandleKey(Key.P, ModifierKeys.None));
+        Assert.Equal("abbccde\nfgghhij\nklmno", editor.Text);
+        return Task.CompletedTask;
+    });
+
+    [Theory]
+    [InlineData(Key.C, ModifierKeys.None, "aZha\nbZvo\ncharlie")]
+    [InlineData(Key.A, ModifierKeys.Shift, "alpXha\nbraXvo\ncharlie")]
+    public Task VimVisualBlockChangeAndAppendRepeatText(Key command, ModifierKeys modifiers, string expected) =>
+        RunOnUiAsync(() =>
+        {
+            var editor = new TextEditor { Text = "alpha\nbravo\ncharlie", CaretOffset = 1 };
+            var vim = new VimEditorMode(editor, _ => { });
+            vim.SetEnabled(true);
+            Assert.True(vim.HandleKey(Key.V, ModifierKeys.Control));
+            Assert.True(vim.HandleKey(Key.L, ModifierKeys.None));
+            Assert.True(vim.HandleKey(Key.J, ModifierKeys.None));
+            Assert.True(vim.HandleKey(command, modifiers));
+
+            editor.Document.Insert(editor.CaretOffset, command == Key.C ? "Z" : "X");
+            editor.CaretOffset++;
+            Assert.True(vim.HandleKey(Key.Escape, ModifierKeys.None));
+
+            Assert.Equal(expected, editor.Text);
+            return Task.CompletedTask;
+        });
+
     [Theory]
     [InlineData(Key.D, true, "SELECT 1;\r\n", "WHERE 1 = 1;")]
     [InlineData(Key.W, true, "SELECT ", "1;\r\nWHERE 1 = 1;")]

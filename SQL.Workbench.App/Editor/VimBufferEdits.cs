@@ -1,9 +1,10 @@
 using System.Windows.Documents;
+using ICSharpCode.AvalonEdit.Editing;
 using ICSharpCode.AvalonEdit.Document;
 
 namespace SqlWorkbench.Editor;
 
-internal readonly record struct VimRegister(string Text, bool Linewise)
+internal readonly record struct VimRegister(string Text, bool Linewise, bool Blockwise = false)
 {
     public static VimRegister FromClipboard(string text)
     {
@@ -50,6 +51,15 @@ internal sealed class VimBufferEdits
         return start;
     }
 
+    public void EditBlock(RectangleSelection selection, char operation)
+    {
+        Register = new VimRegister(selection.GetText(), Linewise: false, Blockwise: true);
+        if (operation != 'y')
+        {
+            selection.ReplaceSelectionWithText(string.Empty);
+        }
+    }
+
     public static int Paste(TextDocument document, int caret, VimRegister content, bool before, int repeat)
     {
         var line = document.GetLineByOffset(caret);
@@ -90,6 +100,15 @@ internal sealed class VimBufferEdits
             Register = new VimRegister(document.GetText(start, end - start), linewise);
         }
         document.Replace(start, end - start, replacement);
+    }
+
+    public void PasteOverBlock(RectangleSelection selection, VimRegister content, bool preserveRegister)
+    {
+        if (!preserveRegister)
+        {
+            Register = new VimRegister(selection.GetText(), Linewise: false, Blockwise: true);
+        }
+        selection.ReplaceSelectionWithText(content.Text);
     }
 
     public static int JoinLines(TextDocument document, int caret, int lines)

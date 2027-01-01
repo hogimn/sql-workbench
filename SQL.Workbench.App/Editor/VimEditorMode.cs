@@ -2,21 +2,24 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using ICSharpCode.AvalonEdit;
 using ICSharpCode.AvalonEdit.Document;
+using ICSharpCode.AvalonEdit.Editing;
 
 namespace SqlWorkbench.Editor;
 
 internal sealed class VimEditorMode
 {
-    private enum Mode { Normal, Insert, Visual, VisualLine }
+    private enum Mode { Normal, Insert, Visual, VisualLine, VisualBlock }
 
     private Mode mode;
     private char pendingOperator;
     private int operatorCount = 1;
     private int count;
     private int visualAnchor;
+    private TextViewPosition visualBlockAnchor;
     private int? preferredColumn;
     private readonly VimBufferEdits edits = new();
     private bool previousOverstrike;
+    private bool previousVirtualSpace;
     private char pendingCharacterCommand;
     private char characterOperation;
     private int characterCount;
@@ -24,6 +27,8 @@ internal sealed class VimEditorMode
     private bool resumeInsert;
     private bool expectingRegister;
     private bool useClipboardRegister;
+    private BlockInsertSession? blockInsertSession;
+    private bool blockInsertUndoGroupOpen;
     private readonly TextEditor editor;
     private readonly Action<string?> showMode;
     private readonly Func<string, bool>? copyToClipboard;
@@ -49,7 +54,7 @@ internal sealed class VimEditorMode
     public bool IsNormal => IsEnabled && mode == Mode.Normal;
     public bool HandlesTextInput => IsEnabled && mode != Mode.Insert;
     public bool IsSearching => search.IsActive;
-    private bool IsVisual => mode is Mode.Visual or Mode.VisualLine;
+    private bool IsVisual => mode is Mode.Visual or Mode.VisualLine or Mode.VisualBlock;
 
     public static bool IsEscapeShortcut(Key key, ModifierKeys modifiers) =>
         (key == Key.Escape && modifiers == ModifierKeys.None) ||
@@ -96,8 +101,8 @@ internal sealed class VimEditorMode
             {
                 MoveTo(LastCaret(line));
             }
-            SetMode(Mode.Normal);
             resumeInsert = true;
+            SetMode(Mode.Normal);
             return true;
         }
 
@@ -217,6 +222,11 @@ internal sealed class VimEditorMode
 
     private bool HandleControlCommand(Key key)
     {
+        if (key == Key.V)
+        {
+            ToggleVisualMode(Mode.VisualBlock);
+            return true;
+        }
         if (key is Key.O or Key.I)
         {
             int distance = Math.Max(1, count);
@@ -276,6 +286,10 @@ internal sealed class VimEditorMode
 
     private bool HandleVisualEdit(char command, int repeat)
     {
+        if (mode == Mode.VisualBlock)
+        {
+            return HandleVisualBlockEdit(command);
+        }
         if (command is not ('d' or 'x' or 'y' or 'Y' or 'c' or 'p' or 'P'))
         {
             return false;
@@ -307,6 +321,163 @@ internal sealed class VimEditorMode
         }
         return true;
     }
+
+    private bool HandleVisualBlockEdit(char command)
+    {
+        if (command is not ('d' or 'x' or 'y' or 'c' or 'I' or 'A' or 'p' or 'P'))
+        {
+            return false;
+        }
+        if (editor.TextArea.Selection is not RectangleSelection selection)
+        {
+            MoveTo(Caret);
+            SetMode(Mode.Normal);
+            return true;
+        }
+
+        var bounds = GetVisualBlockBounds(selection);
+        if (command is 'I' or 'A')
+        {
+            BeginBlockInsert(bounds, append: command == 'A');
+            return true;
+        }
+        if (command is 'd' or 'x' or 'y' or 'c')
+        {
+            string selectedText = selection.GetText();
+            if (useClipboardRegister && selectedText.Length > 0 && copyToClipboard?.Invoke(selectedText) != true)
+            {
+                return true;
+            }
+
+            edits.EditBlock(selection, command == 'x' ? 'd' : command);
+            if (command == 'c')
+            {
+                BeginBlockInsert(bounds, append: false);
+            }
+            else
+            {
+                MoveTo(OffsetAtVisualColumn(LineAtNumber(bounds.FirstLine), bounds.LeftColumn, pad: false));
+                SetMode(Mode.Normal);
+            }
+            return true;
+        }
+
+        if (GetPasteRegister() is { } content)
+        {
+            edits.PasteOverBlock(selection, content, preserveRegister: command == 'P');
+            MoveTo(OffsetAtVisualColumn(LineAtNumber(bounds.FirstLine), bounds.LeftColumn, pad: false));
+            SetMode(Mode.Normal);
+        }
+        return true;
+    }
+
+    private void BeginBlockInsert(VisualBlockBounds bounds, bool append)
+    {
+        int column = append ? bounds.RightColumn + 1 : bounds.LeftColumn;
+        int offset = OffsetAtVisualColumn(LineAtNumber(bounds.FirstLine), column, pad: true);
+        MoveTo(offset);
+        SetMode(Mode.Insert);
+        var firstLine = LineAtNumber(bounds.FirstLine);
+        blockInsertSession = new BlockInsertSession(bounds.FirstLine, bounds.LastLine, column,
+            Document.GetText(firstLine.Offset, firstLine.Length), Document.LineCount);
+        Document.UndoStack.StartUndoGroup();
+        blockInsertUndoGroupOpen = true;
+    }
+
+    private void CompleteBlockInsert(BlockInsertSession session)
+    {
+        if (Document.LineCount != session.LineCount || session.LastLine > Document.LineCount)
+        {
+            return;
+        }
+
+        var top = LineAtNumber(session.FirstLine);
+        string current = Document.GetText(top.Offset, top.Length);
+        string inserted = FindInsertedText(session.OriginalTopLine, current);
+        if (inserted.Length == 0)
+        {
+            return;
+        }
+
+        using (Document.RunUpdate())
+        {
+            for (int lineNumber = session.LastLine; lineNumber > session.FirstLine; lineNumber--)
+            {
+                int offset = OffsetAtVisualColumn(LineAtNumber(lineNumber), session.VisualColumn, pad: true);
+                Document.Insert(offset, inserted);
+            }
+        }
+    }
+
+    private static string FindInsertedText(string before, string after)
+    {
+        int prefix = 0;
+        while (prefix < before.Length && prefix < after.Length && before[prefix] == after[prefix])
+        {
+            prefix++;
+        }
+
+        int suffix = 0;
+        while (suffix < before.Length - prefix && suffix < after.Length - prefix &&
+            before[before.Length - suffix - 1] == after[after.Length - suffix - 1])
+        {
+            suffix++;
+        }
+        return after.Substring(prefix, after.Length - prefix - suffix);
+    }
+
+    private static VisualBlockBounds GetVisualBlockBounds(RectangleSelection selection)
+    {
+        TextViewPosition start = selection.StartPosition;
+        TextViewPosition end = selection.EndPosition;
+        int startColumn = start.VisualColumn >= 0 ? start.VisualColumn : start.Column - 1;
+        int endColumn = end.VisualColumn >= 0 ? end.VisualColumn : end.Column - 1;
+        int leftColumn = Math.Min(startColumn, endColumn);
+        int rightColumn = Math.Max(leftColumn, Math.Max(startColumn, endColumn) - 1);
+        return new VisualBlockBounds(Math.Min(start.Line, end.Line), Math.Max(start.Line, end.Line),
+            leftColumn, rightColumn);
+    }
+
+    private int OffsetAtVisualColumn(DocumentLine line, int visualColumn, bool pad)
+    {
+        int column = 0;
+        int offset = line.Offset;
+        int target = Math.Max(0, visualColumn);
+        while (offset < line.EndOffset && column < target)
+        {
+            char character = Document.GetCharAt(offset);
+            int width = character == '\t'
+                ? Math.Max(1, editor.Options.IndentationSize - column % editor.Options.IndentationSize)
+                : 1;
+            if (column + width > target)
+            {
+                if (!pad)
+                {
+                    return offset;
+                }
+
+                int spacesBefore = target - column;
+                int spacesAfter = width - spacesBefore;
+                Document.Replace(offset, 1, new string(' ', spacesBefore + spacesAfter));
+                return offset + spacesBefore;
+            }
+            column += width;
+            offset++;
+        }
+
+        if (pad && column < target)
+        {
+            int padding = target - column;
+            Document.Insert(line.EndOffset, new string(' ', padding));
+            return line.EndOffset + padding;
+        }
+        return offset;
+    }
+
+    private readonly record struct VisualBlockBounds(int FirstLine, int LastLine, int LeftColumn, int RightColumn);
+
+    private readonly record struct BlockInsertSession(
+        int FirstLine, int LastLine, int VisualColumn, string OriginalTopLine, int LineCount);
 
     private bool HandleNormalCommand(Key key, char command, int repeat)
     {
@@ -380,7 +551,14 @@ internal sealed class VimEditorMode
             case 'P':
                 if (GetPasteRegister() is { } content)
                 {
-                    MoveTo(VimBufferEdits.Paste(Document, Caret, content, before: command == 'P', repeat));
+                    if (content.Blockwise)
+                    {
+                        PasteBlock(content, before: command == 'P');
+                    }
+                    else
+                    {
+                        MoveTo(VimBufferEdits.Paste(Document, Caret, content, before: command == 'P', repeat));
+                    }
                 }
                 return true;
             case 'u':
@@ -675,7 +853,11 @@ internal sealed class VimEditorMode
             SetMode(Mode.Normal);
             return;
         }
-        if (!IsVisual)
+        if (selectionMode == Mode.VisualBlock)
+        {
+            visualBlockAnchor = editor.TextArea.Caret.Position;
+        }
+        else
         {
             visualAnchor = Caret;
         }
@@ -690,6 +872,25 @@ internal sealed class VimEditorMode
             MoveTo(offset);
             return;
         }
+        editor.CaretOffset = offset;
+        if (mode == Mode.VisualBlock)
+        {
+            TextViewPosition current = editor.TextArea.Caret.Position;
+            int anchorColumn = VisualColumn(visualBlockAnchor);
+            int currentColumn = VisualColumn(current);
+            int firstLine = Math.Min(visualBlockAnchor.Line, current.Line);
+            int lastLine = Math.Max(visualBlockAnchor.Line, current.Line);
+            int leftColumn = Math.Min(anchorColumn, currentColumn);
+            int rightColumn = Math.Max(anchorColumn, currentColumn) + 1;
+            var blockSelection = new RectangleSelection(editor.TextArea,
+                PositionAtVisualColumn(firstLine, leftColumn),
+                PositionAtVisualColumn(lastLine, rightColumn));
+            editor.TextArea.Selection = blockSelection;
+            editor.CaretOffset = offset;
+            editor.TextArea.Caret.BringCaretToView();
+            return;
+        }
+
         int start = Math.Min(visualAnchor, offset);
         int end = Math.Max(visualAnchor, offset);
         if (mode == Mode.VisualLine)
@@ -702,10 +903,33 @@ internal sealed class VimEditorMode
         {
             end = Step(end, LogicalDirection.Forward);
         }
-        editor.CaretOffset = offset;
         editor.TextArea.Selection = ICSharpCode.AvalonEdit.Editing.Selection.Create(editor.TextArea,
             offset < visualAnchor ? end : start, offset < visualAnchor ? start : end);
         editor.TextArea.Caret.BringCaretToView();
+    }
+
+    private int VisualColumn(TextViewPosition position) =>
+        position.VisualColumn >= 0 ? position.VisualColumn : position.Column - 1;
+
+    private TextViewPosition PositionAtVisualColumn(int lineNumber, int visualColumn)
+    {
+        var line = LineAtNumber(lineNumber);
+        int offset = line.Offset;
+        int column = 0;
+        while (offset < line.EndOffset && column < visualColumn)
+        {
+            char character = Document.GetCharAt(offset);
+            int width = character == '\t'
+                ? Math.Max(1, editor.Options.IndentationSize - column % editor.Options.IndentationSize)
+                : 1;
+            if (column + width > visualColumn)
+            {
+                break;
+            }
+            column += width;
+            offset++;
+        }
+        return new TextViewPosition(lineNumber, offset - line.Offset + 1, visualColumn);
     }
     private void ResumeInsertAfterCommand()
     {
@@ -718,6 +942,31 @@ internal sealed class VimEditorMode
 
     private void SetMode(Mode next)
     {
+        if (mode != Mode.VisualBlock && next == Mode.VisualBlock)
+        {
+            previousVirtualSpace = editor.Options.EnableVirtualSpace;
+            editor.Options.EnableVirtualSpace = true;
+        }
+        else if (mode == Mode.VisualBlock && next != Mode.VisualBlock)
+        {
+            editor.Options.EnableVirtualSpace = previousVirtualSpace;
+        }
+        if (mode == Mode.Insert && next != Mode.Insert && !resumeInsert && blockInsertSession is { } session)
+        {
+            try
+            {
+                CompleteBlockInsert(session);
+            }
+            finally
+            {
+                if (blockInsertUndoGroupOpen)
+                {
+                    Document.UndoStack.EndUndoGroup();
+                    blockInsertUndoGroupOpen = false;
+                }
+                blockInsertSession = null;
+            }
+        }
         mode = next;
         ResetCommand();
         expectingRegister = false;
@@ -730,8 +979,44 @@ internal sealed class VimEditorMode
             Mode.Insert => "Vim: INSERT",
             Mode.Visual => "Vim: VISUAL",
             Mode.VisualLine => "Vim: VISUAL LINE",
+            Mode.VisualBlock => "Vim: VISUAL BLOCK",
             _ => "Vim: NORMAL"
         } : null);
+    }
+
+    private void PasteBlock(VimRegister content, bool before)
+    {
+        string[] rows = content.Text.Split(["\r\n", "\n", "\r"], StringSplitOptions.None);
+        int startLine = LineAt(Caret).LineNumber;
+        int startColumn = editor.TextArea.Caret.Position.VisualColumn;
+        if (startColumn < 0)
+        {
+            startColumn = Caret - LineAt(Caret).Offset;
+        }
+        if (!before)
+        {
+            var currentLine = LineAt(Caret);
+            if (Caret < currentLine.EndOffset)
+            {
+                char current = Document.GetCharAt(Caret);
+                startColumn += current == '\t'
+                    ? Math.Max(1, editor.Options.IndentationSize - startColumn % editor.Options.IndentationSize)
+                    : 1;
+            }
+        }
+
+        int lastLine = startLine + rows.Length - 1;
+        while (Document.LineCount < lastLine)
+        {
+            Document.Insert(Document.TextLength, NewLine(LineAtNumber(Document.LineCount)));
+        }
+        for (int row = rows.Length - 1; row >= 0; row--)
+        {
+            var line = LineAtNumber(startLine + row);
+            int offset = OffsetAtVisualColumn(line, startColumn, pad: true);
+            Document.Insert(offset, rows[row]);
+        }
+        MoveTo(OffsetAtVisualColumn(LineAtNumber(startLine), startColumn, pad: false));
     }
 
     private void ResetCommand()

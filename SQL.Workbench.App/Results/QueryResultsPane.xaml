@@ -86,6 +86,8 @@
                           CanUserAddRows="False" HeadersVisibility="Column" PreviewTextInput="HandleVimCharacter"
                           SelectionUnit="CellOrRowHeader" ClipboardCopyMode="ExcludeHeader"
                           EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                          ScrollViewer.CanContentScroll="True"
                           AutomationProperties.Name="Differences between the selected row and the comparison row">
                     <DataGrid.Resources>
                         <Style x:Key="WrappedDiffValue" TargetType="TextBlock">
@@ -110,6 +112,8 @@
               PreviewTextInput="HandleVimCharacter"
               AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
               EnableRowVirtualization="True" EnableColumnVirtualization="True"
+              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+              ScrollViewer.CanContentScroll="True"
               SelectionUnit="CellOrRowHeader" ClipboardCopyMode="ExcludeHeader"/>
     </DockPanel>
     <TextBlock Grid.Row="2" Text="{Binding EmptyResultMessage}"

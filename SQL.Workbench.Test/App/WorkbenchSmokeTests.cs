@@ -8,9 +8,12 @@ using SqlWorkbench.Results;
 using SqlWorkbench;
 using SqlWorkbench.ViewModels;
 using SqlWorkbench.DatabaseProviders.QueryExecution.Queries;
+using SqlWorkbench.DatabaseProviders.Oracle.QueryExecution.Connections;
+using Oracle.ManagedDataAccess.Client;
 using CultureInfo = System.Globalization.CultureInfo;
 using System.ComponentModel;
 using System.Data;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Automation;
@@ -18,17 +21,19 @@ using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
 using ICSharpCode.AvalonEdit;
 using SqlWorkbench.Workspace;
 using Xunit;
+using Xunit.Abstractions;
 using Button = Wpf.Ui.Controls.Button;
 
 namespace SqlWorkbench.AppTests;
 
-public sealed partial class WorkbenchSmokeTests
+public sealed partial class WorkbenchSmokeTests(ITestOutputHelper output)
 {
     private static readonly string[] ExpectedFilteredSheetCells = ["ID", "205"];
     private static readonly string[] ExpectedTnsAliases = ["QA_DB", "STAGING_DB"];
@@ -672,6 +677,140 @@ public sealed partial class WorkbenchSmokeTests
     });
 
     [Fact]
+    public Task LargeResultGridVirtualizesRowsAndKeepsDiffBindingsOffByDefault() => RunOnUiAsync(() =>
+    {
+        using var execution = new EditorExecutionState();
+        var pane = new QueryResultsPane(execution);
+        var window = new Window { Content = pane, Width = 1000, Height = 600, ShowInTaskbar = false, Opacity = 0 };
+        using var rows = new DataTable();
+        for (int column = 0; column < 30; column++)
+        {
+            rows.Columns.Add($"VALUE_{column + 1}", typeof(string));
+        }
+        for (int row = 0; row < 5_000; row++)
+        {
+            rows.Rows.Add([.. Enumerable.Range(0, 30)
+                .Select(column => $"ROW-{row + 1:D5}-COLUMN-{column + 1:D2}-SAMPLE-VALUE")]);
+        }
+
+        try
+        {
+            window.Show();
+            pane.ShowQueryResult(new QueryResult(rows, false, null), "performance demo");
+            window.UpdateLayout();
+            var grid = Assert.IsType<DataGrid>(pane.FindName("grid"));
+            Assert.Equal(5_000, grid.Items.Count);
+            Assert.True(grid.EnableRowVirtualization);
+            Assert.True(grid.EnableColumnVirtualization);
+            Assert.True(VirtualizingPanel.GetIsVirtualizing(grid));
+            Assert.Equal(VirtualizationMode.Recycling, VirtualizingPanel.GetVirtualizationMode(grid));
+            Assert.All(grid.Columns, column => Assert.True(column.Width.IsSizeToHeader));
+            Assert.Null(grid.Columns[0].CellStyle);
+
+            int realizedRows = Enumerable.Range(0, grid.Items.Count)
+                .Count(index => grid.ItemContainerGenerator.ContainerFromIndex(index) is DataGridRow);
+            Assert.InRange(realizedRows, 1, 100);
+
+            grid.ScrollIntoView(grid.Items[^1]);
+            window.UpdateLayout();
+            realizedRows = Enumerable.Range(0, grid.Items.Count)
+                .Count(index => grid.ItemContainerGenerator.ContainerFromIndex(index) is DataGridRow);
+            Assert.InRange(realizedRows, 1, 100);
+        }
+        finally
+        {
+            window.Close();
+        }
+        return Task.CompletedTask;
+    });
+
+    [WindowsOracleFact]
+    public Task OracleGridPerformanceQueryMeasuresRealGridScrolling() => RunOnUiAsync(async () =>
+    {
+        string sql = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "grid-performance-demo.oracle.sql"));
+        string connectionString = OracleConnectionStrings.BuildDirect(
+            "127.0.0.1", "15219", "FREEPDB1", "WORKBENCH_DEMO", "WorkbenchDemo123");
+        var queryTimer = Stopwatch.StartNew();
+        using var connection = new OracleConnection(connectionString);
+        await connection.OpenAsync();
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        using var reader = await command.ExecuteReaderAsync();
+        using var rows = new DataTable();
+        rows.Load(reader);
+        queryTimer.Stop();
+
+        using var execution = new EditorExecutionState();
+        var pane = new QueryResultsPane(execution);
+        var window = new Window
+        {
+            Content = pane,
+            Width = 1200,
+            Height = 700,
+            ShowActivated = false,
+            ShowInTaskbar = false,
+            Opacity = 0
+        };
+        try
+        {
+            window.Show();
+            pane.ShowQueryResult(new QueryResult(rows, false, null), sql);
+            window.UpdateLayout();
+            var grid = Assert.IsType<DataGrid>(pane.FindName("grid"));
+            Assert.Equal(5_000, grid.Items.Count);
+            Assert.Equal(30, grid.Columns.Count);
+
+            var jumpSamples = new List<double>(100);
+            for (int index = 0; index < 100; index++)
+            {
+                var timer = Stopwatch.StartNew();
+                int row = Math.Min((index + 1) * grid.Items.Count / 100, grid.Items.Count - 1);
+                int column = index % 2 == 0 ? 0 : grid.Columns.Count - 1;
+                grid.ScrollIntoView(grid.Items[row], grid.Columns[column]);
+                grid.UpdateLayout();
+                timer.Stop();
+                jumpSamples.Add(timer.Elapsed.TotalMilliseconds);
+            }
+
+            var scrollViewer = Assert.IsType<ScrollViewer>(FindVisualDescendant<ScrollViewer>(grid));
+            List<double> verticalWheelSamples = MeasureVerticalScroll(scrollViewer, grid, 3);
+            List<double> verticalJumpSamples = MeasureVerticalScroll(scrollViewer, grid, 40);
+            double[] orderedJumps = [.. jumpSamples.Order()];
+            double[] orderedWheel = [.. verticalWheelSamples.Order()];
+            double[] orderedVerticalJumps = [.. verticalJumpSamples.Order()];
+            int realizedCells = FindVisualDescendants<DataGridCell>(grid).Count();
+            output.WriteLine(
+                $"Oracle sample query: {rows.Rows.Count:N0} rows × {rows.Columns.Count} columns in {queryTimer.Elapsed.TotalSeconds:F2}s. " +
+                $"ScrollIntoView + UpdateLayout, 100 row/column jumps: median {orderedJumps[49]:F2}ms, " +
+                $"p95 {orderedJumps[94]:F2}ms, max {orderedJumps[^1]:F2}ms. " +
+                $"Vertical 3-row wheel steps: median {orderedWheel[49]:F2}ms, p95 {orderedWheel[94]:F2}ms, " +
+                $"max {orderedWheel[^1]:F2}ms. 40-row jumps: median {orderedVerticalJumps[49]:F2}ms, " +
+                $"p95 {orderedVerticalJumps[94]:F2}ms, max {orderedVerticalJumps[^1]:F2}ms. " +
+                $"Realized cells: {realizedCells}.");
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
+    private static List<double> MeasureVerticalScroll(ScrollViewer scrollViewer, DataGrid grid, int rowsPerStep)
+    {
+        scrollViewer.ScrollToVerticalOffset(0);
+        grid.UpdateLayout();
+        var samples = new List<double>(100);
+        for (int index = 0; index < 100; index++)
+        {
+            var timer = Stopwatch.StartNew();
+            scrollViewer.ScrollToVerticalOffset(Math.Min((index + 1) * rowsPerStep, scrollViewer.ScrollableHeight));
+            grid.UpdateLayout();
+            timer.Stop();
+            samples.Add(timer.Elapsed.TotalMilliseconds);
+        }
+        return samples;
+    }
+
+    [Fact]
     public Task GridZoomUsesTheEditorGesturesAndSavesItsOwnFontSize() => RunOnUiAsync(() =>
     {
         var directory = Directory.CreateTempSubdirectory("SqlWorkbench.GridZoom.");
@@ -1018,7 +1157,9 @@ public sealed partial class WorkbenchSmokeTests
             var changedColumns = Assert.IsType<CheckBox>(pane.FindName("changedColumnsToggle"));
             var direction = Assert.IsType<ComboBox>(pane.FindName("diffDirection"));
             var viewModel = Assert.IsType<QueryResultsViewModel>(pane.DataContext);
+            Assert.Null(grid.Columns[0].CellStyle);
             toggle.IsChecked = true;
+            Assert.NotNull(grid.Columns[0].CellStyle);
             window.UpdateLayout();
 
             Assert.Equal(FontWeights.Bold, CellWeight(0, 0));
@@ -1052,6 +1193,7 @@ public sealed partial class WorkbenchSmokeTests
 
             filter.Text = "";
             toggle.IsChecked = false;
+            Assert.Null(grid.Columns[0].CellStyle);
             window.UpdateLayout();
             Assert.Equal(Visibility.Visible, grid.Columns[1].Visibility);
             Assert.Equal(FontWeights.Normal, CellWeight(1, 0));
@@ -1445,6 +1587,26 @@ public sealed partial class WorkbenchSmokeTests
         {
             yield return child;
             foreach (var descendant in Descendants(child))
+            {
+                yield return descendant;
+            }
+        }
+    }
+
+    private static T? FindVisualDescendant<T>(DependencyObject parent) where T : DependencyObject =>
+        FindVisualDescendants<T>(parent).FirstOrDefault();
+
+    private static IEnumerable<T> FindVisualDescendants<T>(DependencyObject parent) where T : DependencyObject
+    {
+        int childCount = VisualTreeHelper.GetChildrenCount(parent);
+        for (int index = 0; index < childCount; index++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(parent, index);
+            if (child is T target)
+            {
+                yield return target;
+            }
+            foreach (T descendant in FindVisualDescendants<T>(child))
             {
                 yield return descendant;
             }

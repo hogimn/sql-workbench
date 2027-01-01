@@ -10,8 +10,10 @@ namespace SqlWorkbench.Results;
 
 internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
 {
+    private const int WideResultColumnThreshold = 12;
     private readonly QueryResultsViewModel viewModel;
     private readonly Dictionary<DataGridColumn, int> resultColumns = [];
+    private readonly Dictionary<DataGridColumn, Style> diffCellStyles = [];
     private readonly Dictionary<double, Dictionary<DataGridColumn, double>> resultWidthsByFontSize = [];
     private readonly Dictionary<DataGridColumn, double> pinnedResultWidths = [];
     private DataGridColumn? sortColumn;
@@ -47,6 +49,10 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
             if (args.PropertyName == nameof(QueryResultsViewModel.DiffColumnOrdinals))
             {
                 UpdateColumnVisibility();
+            }
+            if (args.PropertyName == nameof(QueryResultsViewModel.DiffMode))
+            {
+                UpdateDiffCellStyles();
             }
             if (args.PropertyName is nameof(QueryResultsViewModel.DiffRowOrder) or nameof(QueryResultsViewModel.CompareAbove))
             {
@@ -192,6 +198,7 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
         resultVim.ClearResult();
         diffVim.ClearResult();
         grid.Columns.Clear();
+        diffCellStyles.Clear();
         ResetResultColumnWidths();
         resultColumns.Clear();
         sortColumn = null;
@@ -204,13 +211,15 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
                 {
                     Header = column.ColumnName,
                     Binding = new Binding($"[{column.Ordinal}]"),
-                    CellStyle = CreateCellStyle(column.Ordinal)
+                    Width = Table.Columns.Count > WideResultColumnThreshold
+                        ? DataGridLength.SizeToHeader : DataGridLength.Auto
                 };
                 resultColumns.Add(gridColumn, column.Ordinal);
                 grid.Columns.Add(gridColumn);
             }
         }
 
+        UpdateDiffCellStyles();
         if (ActiveResult?.SortColumn is int ordinal)
         {
             sortColumn = grid.Columns[ordinal];
@@ -229,6 +238,25 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
             column.Visibility = visible == null || visible.Contains(ordinal)
                 ? Visibility.Visible
                 : Visibility.Collapsed;
+        }
+    }
+
+    private void UpdateDiffCellStyles()
+    {
+        foreach (var (column, ordinal) in resultColumns)
+        {
+            if (!viewModel.DiffMode)
+            {
+                column.CellStyle = null;
+                continue;
+            }
+
+            if (!diffCellStyles.TryGetValue(column, out var style))
+            {
+                style = CreateCellStyle(ordinal);
+                diffCellStyles.Add(column, style);
+            }
+            column.CellStyle = style;
         }
     }
 

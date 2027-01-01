@@ -19,4 +19,7 @@
   <ItemGroup>
     <ProjectReference Include="../../SQL.Workbench.App/SQL.Workbench.App.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="../../test-data/grid-performance-demo.oracle.sql" Link="grid-performance-demo.oracle.sql" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

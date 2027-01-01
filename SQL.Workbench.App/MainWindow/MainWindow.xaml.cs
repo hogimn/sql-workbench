@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
+using SqlWorkbench.Explorer;
 
 namespace SqlWorkbench;
 
@@ -24,6 +25,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow,
     private readonly EditorZoomCoordinator editorZoomCoordinator;
     private readonly EditorTabFactory editorTabFactory;
     private readonly EditorKeyboardCoordinator editorKeyboardCoordinator;
+    private readonly ExplorerFocusCoordinator explorerFocusCoordinator;
 
     private readonly EditorTabViewHost editorTabViewHost;
     private readonly bool workspaceInitialized;
@@ -49,6 +51,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow,
         completionCoordinator = new SqlCompletionCoordinator(editorTabViewHost, viewModel.Explorer);
         DataContext = viewModel;
         InitializeComponent();
+        explorerFocusCoordinator = new ExplorerFocusCoordinator(DatabaseExplorer, Objects, ObjectFilter, shortcuts);
         editorTabCloseCoordinator = new EditorTabCloseCoordinator(
             new WpfEditorTabCloseInteraction(this, viewModel, editor => Tabs.SelectedItem = editor.Tab));
         connectionCoordinator = new ConnectionCoordinator(
@@ -82,7 +85,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow,
             completionCoordinator,
             queryRunCommands,
             executionPlanCommands,
-            shortcuts);
+            shortcuts,
+            explorerFocusCoordinator);
         viewModel.Explorer.PreviewRequested += PreviewExplorerObject;
         viewModel.Explorer.OpenDetailsRequested += ShowObjectDetails;
         RestoreWorkspace();

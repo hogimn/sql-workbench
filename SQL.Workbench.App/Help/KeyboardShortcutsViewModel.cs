@@ -10,6 +10,10 @@ internal sealed class KeyboardShortcutsViewModel : ViewModelBase
     [
         new("Workspace", "F1", "Open keyboard shortcuts."),
         new("SQL", "Esc", "Cancel the current query or operation."),
+        new("Vim", "Ctrl+W then H / Left", "Move from the SQL editor or result grid to Database explorer."),
+        new("Vim", "Ctrl+W then L / Right", "Return to the previous editor or result focus from Database explorer."),
+        new("Vim", "j/k, gg/G, /, n/N", "Navigate and search the Database explorer table and view list."),
+        new("Database explorer", "Enter / Esc", "Leave table and view search and return to the object list."),
         new("Editor and grids", "Ctrl+plus / Ctrl+minus", "Increase or decrease the font size of the focused editor or grid."),
         new("Grids", "Ctrl+C", "Copy the selected cells.")
     ];
@@ -70,7 +74,12 @@ internal sealed class KeyboardShortcutsViewModel : ViewModelBase
     {
         this.bindings = bindings;
         ShortcutEntry[] configurableEntries = [.. WorkbenchShortcuts.Definitions.Select(definition =>
-            new ShortcutEntry(definition.Scope == ShortcutScope.Results ? "Result area" : definition.Scope.ToString(),
+            new ShortcutEntry(definition.Scope switch
+            {
+                ShortcutScope.Results => "Result area",
+                ShortcutScope.Explorer => "Database explorer",
+                _ => definition.Scope.ToString()
+            },
                 bindings.Display(definition.Id), definition.Label, definition.Id))];
         allEntries = [.. FixedEntries.Concat(configurableEntries).OrderBy(entry => entry.Area)];
 

@@ -1,5 +1,6 @@
 using System.Windows.Input;
 using SqlWorkbench.Connections;
+using SqlWorkbench.Explorer;
 using SqlWorkbench.Help;
 using SqlWorkbench.Plans;
 using SqlWorkbench.Queries;
@@ -21,21 +22,25 @@ internal sealed class EditorKeyboardCoordinator(
     SqlCompletionCoordinator completionCoordinator,
     QueryRunCommands queryRunCommands,
     ExecutionPlanCommands executionPlanCommands,
-    WorkbenchShortcuts shortcuts)
+    WorkbenchShortcuts shortcuts,
+    ExplorerFocusCoordinator explorerFocusCoordinator)
 {
-    private EditorTab? pendingVimWindowCommand;
-
     public async Task HandlePreviewKeyAsync(KeyEventArgs e, EditorTab? editor, ModifierKeys modifiers)
     {
         bool editorFocused = editor?.Sql.IsKeyboardFocusWithin == true;
         Key shortcutKey = WorkbenchShortcuts.EffectiveKey(e);
         if (editor?.Results.IsKeyboardFocusWithin == true && editor.Results.HandleResultsShortcut(shortcutKey, modifiers, shortcuts))
         {
-            pendingVimWindowCommand = null;
+            explorerFocusCoordinator.CancelPendingWindowCommand();
             e.Handled = true;
             return;
         }
-        if (HandleVimWindowCommand(editor, editorFocused, e.Key, modifiers))
+        if (explorerFocusCoordinator.HandleShortcut(shortcutKey, modifiers))
+        {
+            e.Handled = true;
+            return;
+        }
+        if (explorerFocusCoordinator.HandleWindowCommand(editor, editorFocused, e.Key, modifiers))
         {
             e.Handled = true;
             return;
@@ -56,58 +61,6 @@ internal sealed class EditorKeyboardCoordinator(
         }
 
         e.Handled = await HandleAsync(new EditorKeyboardInput(shortcutKey, e.SystemKey, modifiers, editor, editorFocused));
-    }
-
-    private bool HandleVimWindowCommand(EditorTab? editor, bool editorFocused, Key key, ModifierKeys modifiers)
-    {
-        bool canLeaveEditor = editorFocused && editor is { IsRenaming: false, Completion: null }
-            && editor.Vim.IsNormal && !editor.Vim.IsSearching;
-        bool canLeaveResults = editor?.Vim.IsEnabled == true && editor.Results.HasVimFocus;
-        if (!canLeaveEditor && !canLeaveResults)
-        {
-            pendingVimWindowCommand = null;
-            return false;
-        }
-
-        if (key == Key.W && modifiers == ModifierKeys.Control)
-        {
-            pendingVimWindowCommand = editor;
-            return true;
-        }
-        if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift)
-        {
-            return false;
-        }
-        if (pendingVimWindowCommand == null)
-        {
-            return canLeaveResults && editor!.Results.HandleVimKey(key, modifiers);
-        }
-
-        bool sameTab = ReferenceEquals(pendingVimWindowCommand, editor);
-        pendingVimWindowCommand = null;
-        if (!sameTab || modifiers is not (ModifierKeys.None or ModifierKeys.Shift or ModifierKeys.Control))
-        {
-            return false;
-        }
-        if (canLeaveEditor && key is (Key.J or Key.Down))
-        {
-            editor!.Results.FocusVimGrid();
-        }
-        else if (canLeaveResults && !editor!.Results.HasDiffDetailsFocus && key is (Key.J or Key.Down or Key.L or Key.Right))
-        {
-            editor.Results.FocusDiffDetails();
-        }
-        else if (canLeaveResults && editor!.Results.HasDiffDetailsFocus && key is (Key.K or Key.Up or Key.H or Key.Left))
-        {
-            editor.Results.RememberVimCell();
-            editor.Results.FocusVimGrid();
-        }
-        else if (canLeaveResults && key is (Key.K or Key.Up))
-        {
-            editor!.Results.RememberVimCell();
-            editor.Sql.TextArea.Focus();
-        }
-        return true;
     }
 
     private static bool TryHandleVimKey(EditorTab editor, Key key, ModifierKeys modifiers)

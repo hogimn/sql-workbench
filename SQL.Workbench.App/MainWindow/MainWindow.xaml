@@ -71,7 +71,7 @@
                 <ColumnDefinition Width="6"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
-            <Border Background="{DynamicResource WorkbenchSurface}" Padding="12" CornerRadius="8"
+            <Border x:Name="DatabaseExplorer" Background="{DynamicResource WorkbenchSurface}" Padding="12" CornerRadius="8"
                     BorderBrush="{DynamicResource WorkbenchBorder}" BorderThickness="1">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="Database explorer" FontWeight="SemiBold" FontSize="15"/>

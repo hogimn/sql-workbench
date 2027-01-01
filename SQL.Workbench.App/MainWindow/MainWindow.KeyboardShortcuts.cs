@@ -29,6 +29,7 @@ public partial class MainWindow
     {
         openSqlButton.ToolTip = $"Open SQL ({shortcuts.Display(ShortcutAction.Open)})";
         saveSqlButton.ToolTip = $"Save SQL ({shortcuts.Display(ShortcutAction.Save)})";
+        ObjectFilter.ToolTip = $"Find table or view ({shortcuts.Display(ShortcutAction.FindExplorerObject)}).";
         foreach (var editor in OpenEditorTabs)
         {
             editor.RefreshResultShortcutLabels(shortcuts);

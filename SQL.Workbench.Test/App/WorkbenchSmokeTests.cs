@@ -2,6 +2,7 @@ using SqlWorkbench.Appearance;
 using SqlWorkbench.Connections;
 using SqlWorkbench.DatabaseProviders;
 using SqlWorkbench.Editor;
+using SqlWorkbench.Explorer;
 using SqlWorkbench.Help;
 using SqlWorkbench.Results;
 using SqlWorkbench;
@@ -122,9 +123,14 @@ public sealed partial class WorkbenchSmokeTests
                     var filter = Assert.IsType<TextBox>(dialog.FindName("filter"));
                     Assert.True(grid.Items.Count > 10);
                     filter.Text = "Vim";
-                    Assert.Empty(grid.Items);
+                    Assert.Equal(3, grid.Items.Count);
                     filter.Text = "Export grid to Excel";
                     Assert.Single(grid.Items);
+                    filter.Text = "Find table or view";
+                    var findObject = Assert.IsType<ShortcutEntry>(Assert.Single(grid.Items));
+                    Assert.Equal("Database explorer", findObject.Area);
+                    Assert.Equal("Ctrl+Shift+F", findObject.Keys);
+                    filter.Text = "Export grid to Excel";
                     Assert.Contains(dialog.InputBindings.OfType<KeyBinding>(),
                         binding => binding.Key == Key.Escape && ReferenceEquals(binding.Command, ApplicationCommands.Close));
                     grid.Focus();
@@ -158,6 +164,227 @@ public sealed partial class WorkbenchSmokeTests
         {
             window.Close();
             directory.Delete(recursive: true);
+        }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ExplorerFocusShortcutsFindAndReturnToTheObjectList() => RunOnUiAsync(() =>
+    {
+        var objects = new ListBox();
+        objects.Items.Add("EMPLOYEES");
+        objects.Items.Add("DEPARTMENT_REPORT");
+        var objectFilter = new TextBox();
+        var explorerLayout = new DockPanel();
+        DockPanel.SetDock(objectFilter, Dock.Top);
+        explorerLayout.Children.Add(objectFilter);
+        explorerLayout.Children.Add(objects);
+        var explorerPane = new System.Windows.Controls.Border { Child = explorerLayout };
+        var editor = new EditorTab("select 1", "SQL", 15, new TabConnectionState(null, null));
+        editor.Vim.SetEnabled(true);
+        var tabs = new TabControl();
+        tabs.Items.Add(editor.Tab);
+        var layout = new Grid();
+        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(260) });
+        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        layout.Children.Add(explorerPane);
+        Grid.SetColumn(tabs, 1);
+        layout.Children.Add(tabs);
+        var window = new Window { Content = layout, Width = 1000, Height = 600, ShowInTaskbar = false, Opacity = 0 };
+        var shortcuts = new WorkbenchShortcuts();
+        var coordinator = new ExplorerFocusCoordinator(explorerPane, objects, objectFilter, shortcuts);
+
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            Assert.True(editor.Sql.TextArea.Focus());
+            Assert.True(coordinator.HandleWindowCommand(editor, editorFocused: true, Key.W, ModifierKeys.Control));
+            Assert.True(coordinator.HandleWindowCommand(editor, editorFocused: true, Key.Left, ModifierKeys.None));
+
+            Assert.True(coordinator.IsFocused);
+            Assert.True(objects.IsKeyboardFocusWithin);
+            Assert.True(coordinator.HandleShortcut(Key.F, ModifierKeys.Control | ModifierKeys.Shift));
+            Assert.True(objectFilter.IsKeyboardFocusWithin);
+
+            Assert.True(coordinator.HandleShortcut(Key.Enter, ModifierKeys.None));
+            Assert.True(objects.IsKeyboardFocusWithin);
+            Assert.Equal(0, objects.SelectedIndex);
+
+            Assert.True(coordinator.HandleShortcut(Key.F, ModifierKeys.Control | ModifierKeys.Shift));
+            Assert.True(coordinator.HandleShortcut(Key.Escape, ModifierKeys.None));
+            Assert.True(objects.IsKeyboardFocusWithin);
+
+            Assert.True(coordinator.HandleWindowCommand(editor, editorFocused: false, Key.W, ModifierKeys.Control));
+            Assert.True(coordinator.HandleWindowCommand(editor, editorFocused: false, Key.Right, ModifierKeys.None));
+            Assert.True(editor.Sql.IsKeyboardFocusWithin);
+
+            using var rows = new DataTable();
+            rows.Columns.Add("ID", typeof(int));
+            rows.Rows.Add(1);
+            editor.Results.ShowQueryResult(new QueryResult(rows, false, null), "select 1");
+            window.UpdateLayout();
+            editor.Results.FocusVimGrid();
+            Assert.True(editor.Results.HasVimFocus);
+            Assert.True(coordinator.HandleWindowCommand(editor, editorFocused: false, Key.W, ModifierKeys.Control));
+            Assert.True(coordinator.HandleWindowCommand(editor, editorFocused: false, Key.Left, ModifierKeys.None));
+            Assert.True(objects.IsKeyboardFocusWithin);
+            Assert.True(coordinator.HandleWindowCommand(editor, editorFocused: false, Key.W, ModifierKeys.Control));
+            Assert.True(coordinator.HandleWindowCommand(editor, editorFocused: false, Key.Right, ModifierKeys.None));
+            Assert.True(editor.Results.HasVimFocus);
+        }
+        finally
+        {
+            window.Close();
+            editor.ExecutionState.Dispose();
+        }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ExplorerObjectListSupportsVimNavigationSearchAndJumps() => RunOnUiAsync(() =>
+    {
+        var objects = new ListBox();
+        foreach (string name in new[]
+        {
+            "ALPHA", "BETA", "DELTA", "GAMMA", "OMEGA", "THETA", "IOTA", "KAPPA", "LAMBDA", "MU", "NU", "OMICRON"
+        })
+        {
+            objects.Items.Add(name);
+        }
+        var objectFilter = new TextBox();
+        var explorerPane = new System.Windows.Controls.Border { Child = new DockPanel() };
+        ((DockPanel)explorerPane.Child).Children.Add(objectFilter);
+        ((DockPanel)explorerPane.Child).Children.Add(objects);
+        var editor = new EditorTab("select 1", "SQL", 15, new TabConnectionState(null, null));
+        editor.Vim.SetEnabled(true);
+        var window = new Window
+        {
+            Content = explorerPane,
+            Width = 400,
+            Height = 360,
+            ShowInTaskbar = false,
+            Opacity = 0
+        };
+        var coordinator = new ExplorerFocusCoordinator(explorerPane, objects, objectFilter, new WorkbenchShortcuts());
+
+        bool KeyDown(Key key, ModifierKeys modifiers = ModifierKeys.None) =>
+            coordinator.HandleWindowCommand(editor, editorFocused: false, key, modifiers);
+        void TextInput(string text)
+        {
+            var composition = new TextComposition(InputManager.Current, objects, text);
+            objects.RaiseEvent(new TextCompositionEventArgs(InputManager.Current.PrimaryKeyboardDevice, composition)
+            {
+                RoutedEvent = TextCompositionManager.PreviewTextInputEvent
+            });
+        }
+
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            coordinator.FocusObjects(() => { });
+
+            Assert.True(KeyDown(Key.D3));
+            Assert.True(KeyDown(Key.J));
+            Assert.Equal(3, objects.SelectedIndex);
+            Assert.True(KeyDown(Key.K));
+            Assert.Equal(2, objects.SelectedIndex);
+            Assert.True(KeyDown(Key.W));
+            Assert.Equal(3, objects.SelectedIndex);
+            Assert.True(KeyDown(Key.B));
+            Assert.Equal(2, objects.SelectedIndex);
+            Assert.True(KeyDown(Key.L));
+            Assert.Equal(2, objects.SelectedIndex);
+            Assert.True(KeyDown(Key.Left));
+            Assert.Equal(2, objects.SelectedIndex);
+            Assert.True(KeyDown(Key.D4, ModifierKeys.Shift));
+            Assert.Equal(2, objects.SelectedIndex);
+            Assert.True(KeyDown(Key.D6, ModifierKeys.Shift));
+            Assert.Equal(2, objects.SelectedIndex);
+            Assert.True(KeyDown(Key.Down));
+            Assert.Equal(3, objects.SelectedIndex);
+            Assert.True(KeyDown(Key.Up));
+            Assert.Equal(2, objects.SelectedIndex);
+            Assert.True(KeyDown(Key.Home));
+            Assert.Equal(0, objects.SelectedIndex);
+            Assert.True(KeyDown(Key.End));
+            Assert.Equal(objects.Items.Count - 1, objects.SelectedIndex);
+            Assert.True(KeyDown(Key.Home));
+            Assert.True(KeyDown(Key.PageDown));
+            Assert.True(objects.SelectedIndex > 0);
+            Assert.True(KeyDown(Key.PageUp));
+            Assert.Equal(0, objects.SelectedIndex);
+            Assert.True(KeyDown(Key.F, ModifierKeys.Control));
+            Assert.Equal(objects.Items.Count - 1, objects.SelectedIndex);
+            Assert.True(KeyDown(Key.B, ModifierKeys.Control));
+            Assert.Equal(0, objects.SelectedIndex);
+            Assert.True(KeyDown(Key.D, ModifierKeys.Control));
+            Assert.True(objects.SelectedIndex > 0);
+            Assert.True(KeyDown(Key.U, ModifierKeys.Control));
+            Assert.Equal(0, objects.SelectedIndex);
+
+            Assert.True(KeyDown(Key.G));
+            Assert.True(KeyDown(Key.G));
+            Assert.Equal(0, objects.SelectedIndex);
+            Assert.True(KeyDown(Key.D5));
+            Assert.True(KeyDown(Key.D0));
+            Assert.True(KeyDown(Key.D5, ModifierKeys.Shift));
+            Assert.Equal(5, objects.SelectedIndex);
+            Assert.True(KeyDown(Key.G, ModifierKeys.Shift));
+            Assert.Equal(objects.Items.Count - 1, objects.SelectedIndex);
+            Assert.True(KeyDown(Key.D2));
+            Assert.True(KeyDown(Key.G, ModifierKeys.Shift));
+            Assert.Equal(1, objects.SelectedIndex);
+
+            Assert.True(KeyDown(Key.OemQuestion));
+            Assert.True(objectFilter.IsKeyboardFocusWithin);
+            objectFilter.Text = "TA";
+            Assert.True(coordinator.HandleShortcut(Key.Enter, ModifierKeys.None));
+            Assert.Equal(2, objects.SelectedIndex);
+            Assert.True(KeyDown(Key.D2));
+            Assert.True(KeyDown(Key.N));
+            Assert.Equal(6, objects.SelectedIndex);
+            Assert.True(KeyDown(Key.N, ModifierKeys.Shift));
+            Assert.Equal(5, objects.SelectedIndex);
+
+            Assert.True(KeyDown(Key.OemQuestion));
+            objectFilter.Text = "GAMMA";
+            Assert.True(coordinator.HandleShortcut(Key.Enter, ModifierKeys.None));
+            Assert.Equal(3, objects.SelectedIndex);
+            Assert.True(KeyDown(Key.O, ModifierKeys.Control));
+            Assert.Equal(5, objects.SelectedIndex);
+            Assert.Equal("TA", objectFilter.Text);
+            Assert.True(KeyDown(Key.I, ModifierKeys.Control));
+            Assert.Equal("GAMMA", objectFilter.Text);
+            Assert.Equal(3, objects.SelectedIndex);
+            Assert.True(KeyDown(Key.N));
+            Assert.Equal(3, objects.SelectedIndex);
+            Assert.True(KeyDown(Key.N, ModifierKeys.Shift));
+            Assert.Equal(3, objects.SelectedIndex);
+
+            Assert.True(KeyDown(Key.OemQuestion));
+            objectFilter.Text = "DELTA";
+            Assert.True(coordinator.HandleShortcut(Key.Enter, ModifierKeys.None));
+            Assert.Equal(2, objects.SelectedIndex);
+
+            Assert.True(KeyDown(Key.F));
+            TextInput("O");
+            Assert.Equal(4, objects.SelectedIndex);
+            Assert.True(KeyDown(Key.F, ModifierKeys.Shift));
+            TextInput("A");
+            Assert.Equal(3, objects.SelectedIndex);
+            Assert.True(KeyDown(Key.T));
+            TextInput("T");
+            Assert.Equal(4, objects.SelectedIndex);
+            Assert.True(KeyDown(Key.T, ModifierKeys.Shift));
+            TextInput("E");
+            Assert.Equal(3, objects.SelectedIndex);
+        }
+        finally
+        {
+            window.Close();
+            editor.ExecutionState.Dispose();
         }
         return Task.CompletedTask;
     });

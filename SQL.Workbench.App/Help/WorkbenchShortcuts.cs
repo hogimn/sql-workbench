@@ -5,10 +5,10 @@ namespace SqlWorkbench.Help;
 internal enum ShortcutAction
 {
     Open, Save, SaveAs, Rename, Run, RunWithStats, RunScript, Format, Explain, Complete,
-    ToggleDiff, ReverseDiff, ToggleChangedColumns, Sort, Filter, FetchAll, Export
+    ToggleDiff, ReverseDiff, ToggleChangedColumns, Sort, Filter, FindExplorerObject, FetchAll, Export
 }
 
-internal enum ShortcutScope { Workspace, Editor, Results }
+internal enum ShortcutScope { Workspace, Editor, Results, Explorer }
 
 internal readonly record struct ShortcutKey(Key Key, ModifierKeys Modifiers)
 {
@@ -39,6 +39,7 @@ internal sealed class WorkbenchShortcuts
         new(ShortcutAction.ToggleChangedColumns, ShortcutScope.Results, "Toggle changed columns only", new ShortcutKey(Key.C, CtrlShift)),
         new(ShortcutAction.Sort, ShortcutScope.Results, "Sort by current column", new ShortcutKey(Key.O, CtrlShift)),
         new(ShortcutAction.Filter, ShortcutScope.Results, "Focus result filter", new ShortcutKey(Key.F, CtrlShift)),
+        new(ShortcutAction.FindExplorerObject, ShortcutScope.Explorer, "Find table or view", new ShortcutKey(Key.F, CtrlShift)),
         new(ShortcutAction.FetchAll, ShortcutScope.Results, "Fetch all rows", new ShortcutKey(Key.A, CtrlShift)),
         new(ShortcutAction.Export, ShortcutScope.Results, "Export grid to Excel", new ShortcutKey(Key.E, CtrlShift))
     ];

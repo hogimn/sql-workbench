@@ -49,8 +49,8 @@ internal static class SqlHighlighting
         {
             foreach (var (name, color) in new[]
             {
-                ("Keyword", "#92BCFF"), ("String", "#FFA8C5"), ("Identifier", "#D1B4FF"),
-                ("Comment", "#98C7A4"), ("Number", "#F5C987")
+                ("Keyword", "#8AB4F8"), ("String", "#55D4FF"), ("Identifier", "#B3C7FF"),
+                ("Comment", "#8298B2"), ("Number", "#C0A0FF")
             })
             {
                 definition.GetNamedColor(name)!.Foreground = new SimpleHighlightingBrush((Color)ColorConverter.ConvertFromString(color));

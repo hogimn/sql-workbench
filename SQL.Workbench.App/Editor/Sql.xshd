@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <SyntaxDefinition name="SQL" extensions=".sql"
                   xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
-  <Color name="Keyword" foreground="#154CA0" fontWeight="bold"/>
-  <Color name="String" foreground="#A0274D"/>
-  <Color name="Identifier" foreground="#7242A1"/>
-  <Color name="Comment" foreground="#4A674E"/>
-  <Color name="Number" foreground="#805421"/>
+  <Color name="Keyword" foreground="#1D4ED8" fontWeight="bold"/>
+  <Color name="String" foreground="#007CB9"/>
+  <Color name="Identifier" foreground="#4F46A5"/>
+  <Color name="Comment" foreground="#526A87"/>
+  <Color name="Number" foreground="#6341B5"/>
   <RuleSet ignoreCase="true">
     <Span color="Comment" begin="--"/>
     <Span color="Comment" begin="/\*" end="\*/" multiline="true"/>

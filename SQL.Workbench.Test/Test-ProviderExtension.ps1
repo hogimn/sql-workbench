@@ -5,7 +5,8 @@ $scratch = [IO.Directory]::CreateTempSubdirectory('SqlWorkbench.ProviderFixture.
 Push-Location $root
 try {
     $projects = @('SQL.Workbench.App', 'SQL.Workbench.DatabaseProviders', 'SQL.Workbench.QueryEditing',
-        'SQL.Workbench.QueryContracts', 'SQL.Workbench.Workspace', 'SQL.Workbench.Test/App')
+        'SQL.Workbench.QueryContracts', 'SQL.Workbench.Workspace', 'SQL.Workbench.Test/App',
+        'test-data/grid-performance-demo.oracle.sql')
     foreach ($file in (git ls-files --cached --others --exclude-standard -- $projects | Sort-Object -Unique)) {
         if (Test-Path -LiteralPath $file -PathType Leaf) {
             $destination = Join-Path $scratch.FullName $file

@@ -1,5 +1,6 @@
 using System.Windows.Input;
 using SqlWorkbench.Connections;
+using SqlWorkbench.Help;
 using SqlWorkbench.Plans;
 using SqlWorkbench.Queries;
 
@@ -19,14 +20,21 @@ internal sealed class EditorKeyboardCoordinator(
     ConnectionCoordinator connectionCoordinator,
     SqlCompletionCoordinator completionCoordinator,
     QueryRunCommands queryRunCommands,
-    ExecutionPlanCommands executionPlanCommands)
+    ExecutionPlanCommands executionPlanCommands,
+    WorkbenchShortcuts shortcuts)
 {
     private EditorTab? pendingVimWindowCommand;
-    private static ModifierKeys ControlShift => ModifierKeys.Control | ModifierKeys.Shift;
 
     public async Task HandlePreviewKeyAsync(KeyEventArgs e, EditorTab? editor, ModifierKeys modifiers)
     {
         bool editorFocused = editor?.Sql.IsKeyboardFocusWithin == true;
+        Key shortcutKey = WorkbenchShortcuts.EffectiveKey(e);
+        if (editor?.Results.IsKeyboardFocusWithin == true && editor.Results.HandleResultsShortcut(shortcutKey, modifiers, shortcuts))
+        {
+            pendingVimWindowCommand = null;
+            e.Handled = true;
+            return;
+        }
         if (HandleVimWindowCommand(editor, editorFocused, e.Key, modifiers))
         {
             e.Handled = true;
@@ -39,7 +47,7 @@ internal sealed class EditorKeyboardCoordinator(
                 e.Handled = true;
                 return;
             }
-            if (e.Key == Key.Space && modifiers == ModifierKeys.Control)
+            if (shortcuts.Matches(ShortcutAction.Complete, shortcutKey, modifiers))
             {
                 e.Handled = true;
                 await completionCoordinator.ShowAsync(editor);
@@ -47,7 +55,7 @@ internal sealed class EditorKeyboardCoordinator(
             }
         }
 
-        e.Handled = await HandleAsync(new EditorKeyboardInput(e.Key, e.SystemKey, modifiers, editor, editorFocused));
+        e.Handled = await HandleAsync(new EditorKeyboardInput(shortcutKey, e.SystemKey, modifiers, editor, editorFocused));
     }
 
     private bool HandleVimWindowCommand(EditorTab? editor, bool editorFocused, Key key, ModifierKeys modifiers)
@@ -132,12 +140,13 @@ internal sealed class EditorKeyboardCoordinator(
     public async Task<bool> HandleAsync(EditorKeyboardInput input)
     {
         EditorTab? editor = input.Editor;
+        Key key = input.Key == Key.System ? input.SystemKey : input.Key;
         if (editor?.IsRenaming == true)
         {
             return false;
         }
 
-        if (input.Key == Key.O && input.Modifiers == ModifierKeys.Control)
+        if (shortcuts.Matches(ShortcutAction.Open, key, input.Modifiers))
         {
             editorTabs.OpenScriptCommand.Execute(null);
             return true;
@@ -148,40 +157,42 @@ internal sealed class EditorKeyboardCoordinator(
             return false;
         }
 
-        if (input.Key == Key.F2 && input.Modifiers == ModifierKeys.None && !editorTabCloseCoordinator.IsClosing)
+        if (shortcuts.Matches(ShortcutAction.Rename, key, input.Modifiers) && !editorTabCloseCoordinator.IsClosing)
         {
             editor.Rename(editorTabViewHost.SaveWorkspace);
             return true;
         }
 
-        if (input.Key == Key.S && IsControlOrControlShift(input.Modifiers))
+        bool saveAs = shortcuts.Matches(ShortcutAction.SaveAs, key, input.Modifiers);
+        if (saveAs || shortcuts.Matches(ShortcutAction.Save, key, input.Modifiers))
         {
             if (editor.ViewModel is { } tab)
             {
-                editorTabs.SaveScriptForTab(tab, saveAs: input.Modifiers == ControlShift);
+                editorTabs.SaveScriptForTab(tab, saveAs);
             }
             return true;
         }
 
-        if (input.Key == Key.Enter && IsControlOrControlShift(input.Modifiers))
+        bool collectStatistics = shortcuts.Matches(ShortcutAction.RunWithStats, key, input.Modifiers);
+        if (collectStatistics || shortcuts.Matches(ShortcutAction.Run, key, input.Modifiers))
         {
-            await RunStatementAsync(editor, collectStatistics: input.Modifiers == ControlShift);
+            await RunStatementAsync(editor, collectStatistics);
             return true;
         }
 
-        if (IsRunScriptShortcut(input) && input.IsSqlEditorFocused)
+        if (input.IsSqlEditorFocused && shortcuts.Matches(ShortcutAction.RunScript, key, input.Modifiers))
         {
             await queryRunCommands.RunAsync(editor, SqlRunMode.Script);
             return true;
         }
 
-        if (input.Key == Key.F && input.Modifiers == ControlShift && input.IsSqlEditorFocused)
+        if (input.IsSqlEditorFocused && shortcuts.Matches(ShortcutAction.Format, key, input.Modifiers))
         {
             editor.FormatSql();
             return true;
         }
 
-        if (input.Key == Key.F7 && input.Modifiers == ModifierKeys.None && input.IsSqlEditorFocused)
+        if (input.IsSqlEditorFocused && shortcuts.Matches(ShortcutAction.Explain, key, input.Modifiers))
         {
             await executionPlanCommands.ExplainAsync(editor);
             return true;
@@ -227,10 +238,4 @@ internal sealed class EditorKeyboardCoordinator(
         await queryRunCommands.RunAsync(editor, mode);
     }
 
-    private static bool IsRunScriptShortcut(EditorKeyboardInput input) =>
-        input.Modifiers == ModifierKeys.Alt &&
-        (input.Key == Key.X || input.Key == Key.System && input.SystemKey == Key.X);
-
-    private static bool IsControlOrControlShift(ModifierKeys modifiers) =>
-        modifiers == ModifierKeys.Control || modifiers == ControlShift;
 }

@@ -1,0 +1,87 @@
+<ui:FluentWindow x:Class="SqlWorkbench.Help.KeyboardShortcutsWindow"
+                 x:ClassModifier="internal"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 Title="Keyboard shortcuts" Width="790" Height="570" MinWidth="560" MinHeight="340"
+                 ExtendsContentIntoTitleBar="True" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+                 Background="{DynamicResource WorkbenchCanvas}" Foreground="{DynamicResource WorkbenchText}"
+                 PreviewKeyDown="HandleShortcutWindowKey">
+    <Window.InputBindings>
+        <KeyBinding Key="Escape" Command="ApplicationCommands.Close"/>
+    </Window.InputBindings>
+    <Window.CommandBindings>
+        <CommandBinding Command="ApplicationCommands.Close" Executed="CloseShortcuts"/>
+    </Window.CommandBindings>
+    <DockPanel Background="{DynamicResource WorkbenchCanvas}">
+        <ui:TitleBar DockPanel.Dock="Top" Title="Keyboard shortcuts" ShowMaximize="False" ShowMinimize="False"/>
+        <DockPanel Margin="16,8,16,16" KeyboardNavigation.TabNavigation="Cycle">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                <Label Content="_Filter shortcuts" Target="{Binding ElementName=filter}" VerticalAlignment="Center" Padding="0"
+                       Margin="0,0,8,0"/>
+                <TextBox x:Name="filter" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" MinHeight="32"
+                         AutomationProperties.Name="Filter shortcuts"/>
+            </DockPanel>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="10,0,0,0">
+                    <ui:Button Content="_Reset selected" Command="{Binding ResetSelectedCommand}" Margin="0,0,8,0"/>
+                    <ui:Button Content="Restore _all defaults" Command="{Binding RestoreAllDefaultsCommand}" Margin="0,0,8,0"/>
+                    <ui:Button Content="Cancel" IsCancel="True" ToolTip="Close without saving (Esc)" Margin="0,0,8,0"/>
+                    <ui:Button x:Name="saveButton" Content="_Save" Command="{Binding SaveCommand}"/>
+                </StackPanel>
+                <TextBlock Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center"
+                           AutomationProperties.LiveSetting="Polite"/>
+            </DockPanel>
+            <Grid>
+                <DataGrid x:Name="shortcuts" ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry, Mode=TwoWay}"
+                          AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                          SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column"
+                          AutomationProperties.Name="App shortcuts">
+                    <DataGrid.Resources>
+                        <Style x:Key="WrappedShortcutText" TargetType="TextBlock">
+                            <Setter Property="TextWrapping" Value="Wrap"/>
+                            <Setter Property="Margin" Value="6,4"/>
+                        </Style>
+                    </DataGrid.Resources>
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Area" Binding="{Binding Area}" IsReadOnly="True" Width="115" ElementStyle="{StaticResource WrappedShortcutText}"/>
+                        <DataGridTemplateColumn x:Name="shortcutColumn" Header="Shortcut" SortMemberPath="Keys" Width="185">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Border Background="Transparent" MouseLeftButtonDown="ShortcutCellClick">
+                                        <TextBlock>
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock" BasedOn="{StaticResource WrappedShortcutText}">
+                                                    <Setter Property="Text" Value="{Binding Keys}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsEditing}" Value="True">
+                                                            <Setter Property="Text" Value="Press a new shortcut…"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Border>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="Action" Binding="{Binding Action}" IsReadOnly="True" Width="*" ElementStyle="{StaticResource WrappedShortcutText}"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Text="No matching shortcuts." HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Foreground="{DynamicResource WorkbenchMutedText}" IsHitTestVisible="False">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasItems, ElementName=shortcuts}" Value="False">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Grid>
+        </DockPanel>
+    </DockPanel>
+</ui:FluentWindow>

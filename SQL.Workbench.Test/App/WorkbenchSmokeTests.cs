@@ -2,6 +2,7 @@ using SqlWorkbench.Appearance;
 using SqlWorkbench.Connections;
 using SqlWorkbench.DatabaseProviders;
 using SqlWorkbench.Editor;
+using SqlWorkbench.Help;
 using SqlWorkbench.Results;
 using SqlWorkbench;
 using SqlWorkbench.ViewModels;
@@ -85,6 +86,77 @@ public sealed partial class WorkbenchSmokeTests
         }
         finally
         {
+            directory.Delete(recursive: true);
+        }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task F1OpensSearchableKeyboardShortcutsAndSavesGridEdits() => RunOnUiAsync(() =>
+    {
+        var directory = Directory.CreateTempSubdirectory("SqlWorkbench.ShortcutHelp.");
+        string path = Path.Combine(directory.FullName, "workspace.json");
+        var window = new MainWindow(path)
+        {
+            ShowActivated = false,
+            ShowInTaskbar = false,
+            Opacity = 0
+        };
+        try
+        {
+            window.Show();
+            bool opened = false;
+            Exception? dialogFailure = null;
+            window.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
+            {
+                var dialog = window.OwnedWindows.OfType<KeyboardShortcutsWindow>().SingleOrDefault();
+                if (dialog == null)
+                {
+                    return;
+                }
+                opened = true;
+                dialogFailure = Record.Exception(() =>
+                {
+                    var dialogViewModel = Assert.IsType<KeyboardShortcutsViewModel>(dialog.DataContext);
+                    var grid = Assert.IsType<DataGrid>(dialog.FindName("shortcuts"));
+                    var filter = Assert.IsType<TextBox>(dialog.FindName("filter"));
+                    Assert.True(grid.Items.Count > 10);
+                    filter.Text = "Vim";
+                    Assert.Empty(grid.Items);
+                    filter.Text = "Export grid to Excel";
+                    Assert.Single(grid.Items);
+                    Assert.Contains(dialog.InputBindings.OfType<KeyBinding>(),
+                        binding => binding.Key == Key.Escape && ReferenceEquals(binding.Command, ApplicationCommands.Close));
+                    grid.Focus();
+                    var row = grid.Items[0];
+                    grid.SelectedItem = row;
+                    grid.CurrentCell = new DataGridCellInfo(row, grid.Columns[1]);
+                    grid.UpdateLayout();
+                    Assert.True(dialogViewModel.BeginSelectedShortcutEdit());
+                    Assert.False(dialogViewModel.ApplyShortcut(new ShortcutKey(Key.F1)));
+                    Assert.True(dialogViewModel.ApplyShortcut(new ShortcutKey(Key.F8)));
+                    var saveButton = Assert.IsType<Button>(dialog.FindName("saveButton"));
+                    Assert.Same(dialogViewModel.SaveCommand, saveButton.Command);
+                    saveButton.Command.Execute(saveButton.CommandParameter);
+                    Assert.False(dialog.IsVisible);
+                });
+                if (dialog.IsVisible)
+                {
+                    dialog.Close();
+                }
+            }));
+
+            Assert.Contains(window.InputBindings.OfType<KeyBinding>(),
+                binding => binding.Key == Key.F1 && ReferenceEquals(binding.Command, ApplicationCommands.Help));
+            ApplicationCommands.Help.Execute(null, window);
+            Assert.True(opened);
+            Assert.Null(dialogFailure);
+
+            Assert.Equal("F8", new WorkspaceStore(path).Load().ShortcutOverrides?["Export"]);
+        }
+        finally
+        {
+            window.Close();
             directory.Delete(recursive: true);
         }
         return Task.CompletedTask;
@@ -282,6 +354,72 @@ public sealed partial class WorkbenchSmokeTests
             Assert.Equal(new QueryResultsPane.CellDifference("Note", "\"\"", "NULL"), details.Items[1]);
             toggle.IsChecked = false;
             Assert.False(details.IsVisible);
+        }
+        finally
+        {
+            window.Close();
+        }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task DiffGridShortcutsToggleCompareSortAndFilter() => RunOnUiAsync(() =>
+    {
+        using var execution = new EditorExecutionState();
+        var pane = new QueryResultsPane(execution);
+        var window = new Window { Content = pane, Width = 1000, Height = 450, ShowInTaskbar = false, Opacity = 0 };
+        using var rows = new DataTable();
+        rows.Columns.Add("ID", typeof(int));
+        rows.Columns.Add("Note", typeof(string));
+        rows.Rows.Add(1, "first");
+        rows.Rows.Add(2, "second");
+        rows.Rows.Add(3, "third");
+        try
+        {
+            window.Show();
+            pane.ShowQueryResult(new QueryResult(rows, false, null), "select");
+            window.UpdateLayout();
+            var grid = Assert.IsType<DataGrid>(pane.FindName("grid"));
+            var diff = Assert.IsType<DataGrid>(pane.FindName("diffDetailsGrid"));
+            var filter = Assert.IsType<TextBox>(pane.FindName("diffFilter"));
+            var direction = Assert.IsType<ComboBox>(pane.FindName("diffDirection"));
+            var modifiers = ModifierKeys.Control | ModifierKeys.Shift;
+            pane.FocusVimGrid();
+            Assert.False(pane.HandleResultsShortcut(Key.F6, ModifierKeys.None));
+            Assert.True(pane.HandleResultsShortcut(Key.E, modifiers));
+            var custom = new WorkbenchShortcuts();
+            Assert.NotNull(custom.Assign(ShortcutAction.Export, new ShortcutKey(Key.D, modifiers)));
+            Assert.NotNull(custom.Assign(ShortcutAction.Export, new ShortcutKey(Key.F1)));
+            Assert.Null(custom.Assign(ShortcutAction.Export, new ShortcutKey(Key.F8)));
+            var restored = new WorkbenchShortcuts();
+            restored.Load(custom.Save());
+            Assert.Equal("F8", restored.Display(ShortcutAction.Export));
+            Assert.True(pane.HandleResultsShortcut(Key.F8, ModifierKeys.None, restored));
+            Assert.False(pane.HandleResultsShortcut(Key.E, modifiers, restored));
+            Assert.False(pane.HandleResultsShortcut(Key.F6, ModifierKeys.None, restored));
+            Assert.Null(restored.Reset(ShortcutAction.Export));
+            Assert.True(pane.HandleResultsShortcut(Key.E, modifiers, restored));
+            Assert.False(pane.HandleResultsShortcut(Key.F6, ModifierKeys.None, restored));
+            Assert.True(pane.HandleResultsShortcut(Key.D, modifiers));
+            Assert.True(pane.HandleVimKey(Key.J, ModifierKeys.None));
+            Assert.True(pane.HandleResultsShortcut(Key.R, modifiers));
+            Assert.Equal(1, direction.SelectedIndex);
+            Assert.Equal(new QueryResultsPane.CellDifference("Note", "second", "first"), diff.Items[1]);
+
+            pane.FocusDiffDetails();
+            Assert.True(pane.HandleResultsShortcut(Key.O, modifiers));
+            Assert.True(pane.HandleResultsShortcut(Key.O, modifiers));
+            Assert.Equal("Note", Assert.IsType<QueryResultsPane.CellDifference>(diff.Items[0]).Column);
+            Assert.True(pane.HandleResultsShortcut(Key.F, modifiers));
+            Assert.True(filter.IsKeyboardFocusWithin);
+            filter.Text = "Note";
+            Assert.Single(diff.Items);
+            Assert.True(pane.HandleResultsShortcut(Key.Enter, ModifierKeys.None));
+            Assert.True(pane.HasDiffDetailsFocus);
+
+            Assert.True(pane.HandleResultsShortcut(Key.D, modifiers));
+            Assert.True(grid.IsKeyboardFocusWithin);
+            Assert.False(diff.IsVisible);
         }
         finally
         {

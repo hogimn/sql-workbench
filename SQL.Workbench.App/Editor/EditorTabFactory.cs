@@ -1,4 +1,5 @@
 using System.Windows.Controls;
+using SqlWorkbench.Help;
 
 namespace SqlWorkbench.Editor;
 
@@ -9,7 +10,8 @@ internal sealed class EditorTabFactory(
     EditorTabCloseCoordinator editorTabCloseCoordinator,
     EditorTabActionFactory actionFactory,
     EditorZoomCoordinator editorZoom,
-    SqlCompletionCoordinator completion)
+    SqlCompletionCoordinator completion,
+    WorkbenchShortcuts shortcuts)
 {
     public EditorTabViewModel Create(string sql, Profile? restoredProfile, bool inheritConnection)
     {
@@ -28,6 +30,7 @@ internal sealed class EditorTabFactory(
         editor.Vim.SetEnabled(workspace.VimModeEnabled);
         editor.SetViewModel(new EditorTabViewModel(actionFactory.Create(editor), database, editor.Sql.Text, editor.Name));
         editorZoom.Bind(editor);
+        editor.RefreshShortcutLabels(shortcuts);
         editor.Sql.TextArea.TextEntered += async (_, args) =>
         {
             if (args.Text == "." && editorTabs.SelectedEditor == editor && editor.Database.Current != null)
@@ -46,7 +49,7 @@ internal sealed class EditorTabFactory(
         var menu = new ContextMenu();
         menu.SetResourceReference(Control.BackgroundProperty, "WorkbenchSurface");
         menu.SetResourceReference(Control.ForegroundProperty, "WorkbenchText");
-        var rename = new MenuItem { Header = "Rename tab", InputGestureText = "F2" };
+        var rename = new MenuItem { Header = "Rename tab" };
         var close = new MenuItem { Header = "Close tab", InputGestureText = "Ctrl+W" };
         var closeOthers = new MenuItem { Header = "Close other tabs" };
         var closeAll = new MenuItem { Header = "Close all tabs" };
@@ -57,6 +60,7 @@ internal sealed class EditorTabFactory(
         rename.CommandParameter = close.CommandParameter = closeOthers.CommandParameter = editor.ViewModel;
         menu.Opened += (_, _) =>
         {
+            rename.InputGestureText = shortcuts.Display(ShortcutAction.Rename);
             rename.IsEnabled = !editorTabCloseCoordinator.IsClosing;
             close.IsEnabled = !editorTabCloseCoordinator.IsClosing;
             closeOthers.IsEnabled = !editorTabCloseCoordinator.IsClosing && editorTabsViewModel.Tabs.Count > 1;

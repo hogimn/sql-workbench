@@ -1,0 +1,225 @@
+using System.Collections.ObjectModel;
+using System.Windows.Input;
+using SqlWorkbench.Mvvm;
+
+namespace SqlWorkbench.Help;
+
+internal sealed class KeyboardShortcutsViewModel : ViewModelBase
+{
+    private static readonly ShortcutEntry[] FixedEntries =
+    [
+        new("Workspace", "F1", "Open keyboard shortcuts."),
+        new("SQL", "Esc", "Cancel the current query or operation."),
+        new("Editor and grids", "Ctrl+plus / Ctrl+minus", "Increase or decrease the font size of the focused editor or grid."),
+        new("Grids", "Ctrl+C", "Copy the selected cells.")
+    ];
+
+    private readonly WorkbenchShortcuts bindings;
+    private readonly ShortcutEntry[] allEntries;
+    private ShortcutEntry? selectedEntry;
+    private ShortcutEntry? editingEntry;
+    private string searchText = "";
+    private string status = "Select an app shortcut and press F2 to edit.";
+
+    public ObservableCollection<ShortcutEntry> Entries { get; } = [];
+    public RelayCommand ResetSelectedCommand { get; }
+    public RelayCommand RestoreAllDefaultsCommand { get; }
+    public RelayCommand SaveCommand { get; }
+    public event Action<bool>? CloseRequested;
+
+    public string SearchText
+    {
+        get => searchText;
+        set
+        {
+            if (Set(ref searchText, value))
+            {
+                EndShortcutEdit();
+                RefreshEntries();
+            }
+        }
+    }
+
+    public ShortcutEntry? SelectedEntry
+    {
+        get => selectedEntry;
+        set
+        {
+            if (!Set(ref selectedEntry, value))
+            {
+                return;
+            }
+
+            if (editingEntry != null && !ReferenceEquals(editingEntry, value))
+            {
+                EndShortcutEdit();
+            }
+            ResetSelectedCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    public string Status
+    {
+        get => status;
+        private set => Set(ref status, value);
+    }
+
+    public bool IsEditing => editingEntry != null;
+
+    public KeyboardShortcutsViewModel(WorkbenchShortcuts bindings)
+    {
+        this.bindings = bindings;
+        ShortcutEntry[] configurableEntries = [.. WorkbenchShortcuts.Definitions.Select(definition =>
+            new ShortcutEntry(definition.Scope == ShortcutScope.Results ? "Result area" : definition.Scope.ToString(),
+                bindings.Display(definition.Id), definition.Label, definition.Id))];
+        allEntries = [.. FixedEntries.Concat(configurableEntries).OrderBy(entry => entry.Area)];
+
+        ResetSelectedCommand = new RelayCommand(ResetSelected, () => SelectedEntry?.IsEditable == true);
+        RestoreAllDefaultsCommand = new RelayCommand(RestoreAllDefaults);
+        SaveCommand = new RelayCommand(() => CloseRequested?.Invoke(true));
+        RefreshEntries();
+    }
+
+    internal bool BeginSelectedShortcutEdit()
+    {
+        if (SelectedEntry is not { IsEditable: true } entry)
+        {
+            Status = "This shortcut is fixed.";
+            return false;
+        }
+
+        editingEntry = entry;
+        entry.IsEditing = true;
+        Raise(nameof(IsEditing));
+        Status = "Press the new key combination, or Esc to cancel the edit.";
+        return true;
+    }
+
+    internal bool CaptureShortcut(Key key, ModifierKeys modifiers, bool isRepeat)
+    {
+        if (editingEntry == null)
+        {
+            return false;
+        }
+        if (key == Key.Tab)
+        {
+            EndShortcutEdit();
+            return false;
+        }
+
+        if (key == Key.Escape && modifiers == ModifierKeys.None)
+        {
+            EndShortcutEdit();
+            return true;
+        }
+        if (isRepeat || key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift)
+        {
+            return true;
+        }
+
+        ApplyShortcut(new ShortcutKey(key, modifiers));
+        return true;
+    }
+
+    internal bool ApplyShortcut(ShortcutKey key)
+    {
+        if (editingEntry?.Id is not { } action)
+        {
+            return false;
+        }
+        if (bindings.Assign(action, key) is { } error)
+        {
+            Status = error;
+            return false;
+        }
+
+        EndShortcutEdit();
+        RefreshEntries("Shortcut updated. Save to apply.");
+        return true;
+    }
+
+    private void ResetSelected()
+    {
+        if (SelectedEntry?.Id is not { } action)
+        {
+            return;
+        }
+
+        EndShortcutEdit();
+        string? error = bindings.Reset(action);
+        RefreshEntries(error ?? "Shortcut reset. Save to apply.");
+    }
+
+    private void RestoreAllDefaults()
+    {
+        EndShortcutEdit();
+        bindings.ResetAll();
+        RefreshEntries("Defaults restored. Save to apply.");
+    }
+
+    private void RefreshEntries(string? message = null)
+    {
+        foreach (var entry in allEntries.Where(entry => entry.Id.HasValue))
+        {
+            entry.Keys = bindings.Display(entry.Id!.Value);
+        }
+
+        string search = SearchText.Trim();
+        var visibleEntries = allEntries.Where(entry =>
+            entry.Area.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+            entry.Keys.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+            entry.Action.Contains(search, StringComparison.OrdinalIgnoreCase)).ToArray();
+
+        Entries.Clear();
+        foreach (var entry in visibleEntries)
+        {
+            Entries.Add(entry);
+        }
+
+        if (SelectedEntry != null && !visibleEntries.Contains(SelectedEntry))
+        {
+            SelectedEntry = null;
+        }
+        ResetSelectedCommand.NotifyCanExecuteChanged();
+        if (message != null)
+        {
+            Status = message;
+        }
+    }
+
+    private void EndShortcutEdit()
+    {
+        if (editingEntry == null)
+        {
+            return;
+        }
+
+        editingEntry.IsEditing = false;
+        editingEntry = null;
+        Raise(nameof(IsEditing));
+        Status = "Select a shortcut and press F2 to edit.";
+    }
+}
+
+internal sealed class ShortcutEntry(string area, string keys, string action, ShortcutAction? id = null) : ViewModelBase
+{
+    private string keys = keys;
+    private bool isEditing;
+
+    public string Area { get; } = area;
+    public string Action { get; } = action;
+    public ShortcutAction? Id { get; } = id;
+    public bool IsEditable => Id.HasValue;
+
+    public bool IsEditing
+    {
+        get => isEditing;
+        set => Set(ref isEditing, value);
+    }
+
+    public string Keys
+    {
+        get => keys;
+        set => Set(ref keys, value);
+    }
+}

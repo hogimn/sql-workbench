@@ -9,6 +9,7 @@ public partial class MainWindow
         try
         {
             var state = workspaceCoordinator.Load();
+            shortcuts.Load(WorkspaceSession.ShortcutOverrides);
             ApplyTheme(WorkspaceSession.PreferredDarkMode ?? WorkbenchTheme.IsDark);
             foreach (var document in state.Documents ?? [])
             {

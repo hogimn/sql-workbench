@@ -183,9 +183,14 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
     private void SortResults(object? sender, DataGridSortingEventArgs e)
     {
         e.Handled = true;
+        SortResultColumn(e.Column);
+    }
+
+    private void SortResultColumn(DataGridColumn column)
+    {
         sortColumn?.SortDirection = null;
-        ListSortDirection direction = viewModel.SortBy(resultColumns[e.Column]);
-        sortColumn = e.Column;
+        ListSortDirection direction = viewModel.SortBy(resultColumns[column]);
+        sortColumn = column;
         sortColumn.SortDirection = direction;
     }
 }

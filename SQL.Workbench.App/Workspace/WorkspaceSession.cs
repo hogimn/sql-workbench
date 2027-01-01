@@ -11,6 +11,7 @@ internal sealed class WorkspaceSession
     public IReadOnlyList<SqlFavorite> Favorites => state.Favorites ?? [];
     public double EditorFontSize => state.EditorFontSize;
     public double GridFontSize => state.GridFontSize;
+    public IReadOnlyDictionary<string, string>? ShortcutOverrides => state.ShortcutOverrides;
     public bool VimModeEnabled => state.VimModeEnabled;
 
     public void Restore(WorkspaceState savedState) => state = savedState;
@@ -46,6 +47,9 @@ internal sealed class WorkspaceSession
 
     public void SetGridFontSize(double fontSize) =>
         state = state with { GridFontSize = Math.Clamp(fontSize, 10, 36) };
+
+    public void SetShortcutOverrides(Dictionary<string, string> overrides) =>
+        state = state with { ShortcutOverrides = overrides.Count == 0 ? null : new(overrides) };
 
     public WorkspaceState Capture(IReadOnlyList<ScriptDocument> documents) => state with
     {

@@ -133,7 +133,9 @@ internal sealed partial class QueryResultsPane
         FocusVimGrid(diffDetailsGrid);
     }
 
-    private async void ExportDiffDetails(object sender, RoutedEventArgs e)
+    private async void ExportDiffDetails(object sender, RoutedEventArgs e) => await ExportDiffDetailsAsync();
+
+    private async Task ExportDiffDetailsAsync()
     {
         if (diffExportInProgress || !diffDetailsGrid.HasItems)
         {

@@ -43,12 +43,12 @@
             </StackPanel>
             <CheckBox x:Name="diffModeToggle" Content="Diff mode" IsChecked="{Binding DiffMode}"
                       VerticalAlignment="Center" Margin="0,4,12,4"
-                      ToolTip="Highlight cells that differ from the visible row above or below, depending on the comparison direction."/>
+                      ToolTip="Highlight changes (Ctrl+Shift+D)."/>
             <CheckBox x:Name="changedColumnsToggle" Content="Changed columns only"
                       IsChecked="{Binding ChangedColumnsOnly}"
                       Visibility="{Binding DiffMode, Converter={StaticResource BooleanVisibility}}"
                       VerticalAlignment="Center" Margin="0,4,12,4"
-                      ToolTip="Keep the first column for context and show columns that changed between visible rows."/>
+                      ToolTip="Keep the first column and hide columns with no changes (Ctrl+Shift+C)."/>
             <TextBlock Text="{Binding ResultCount}" VerticalAlignment="Center" Margin="0,4,8,4"
                        AutomationProperties.LiveSetting="Polite"/>
         </WrapPanel>
@@ -64,7 +64,8 @@
                     <DockPanel Margin="0,0,0,4">
                         <Label Content="Compare with" Target="{Binding ElementName=diffDirection}" Padding="0"
                                Margin="0,0,8,0" VerticalAlignment="Center"/>
-                        <ComboBox x:Name="diffDirection" SelectedIndex="0" AutomationProperties.Name="Comparison direction">
+                        <ComboBox x:Name="diffDirection" SelectedIndex="0" AutomationProperties.Name="Comparison direction"
+                                  ToolTip="Switch comparison direction (Ctrl+Shift+R).">
                             <ComboBoxItem Content="Row below"/>
                             <ComboBoxItem Content="Row above"/>
                         </ComboBox>

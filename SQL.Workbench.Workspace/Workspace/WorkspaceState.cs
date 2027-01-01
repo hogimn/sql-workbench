@@ -14,6 +14,7 @@ public sealed record WorkspaceState(Profile? Profile, string[]? Scripts = null,
     public const double DefaultGridFontSize = 13;
 
     public double GridFontSize { get; init; } = DefaultGridFontSize;
+    public Dictionary<string, string>? ShortcutOverrides { get; init; }
 
     [JsonPropertyName("schemaVersion")]
     public int SchemaVersion { get; init; }

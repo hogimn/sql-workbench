@@ -26,6 +26,7 @@ public sealed class WorkspaceSessionTests
         var session = new WorkspaceSession();
         session.Restore(new WorkspaceState(profile, Scripts: ["legacy SQL"], Profiles: [profile],
             DarkMode: true, DefaultAliasDirectory: "alias-folder", Favorites: [favorite], EditorFontSize: 18));
+        session.SetShortcutOverrides(new Dictionary<string, string> { ["Export"] = "F8" });
         var document = new ScriptDocument("SELECT 2", "report.sql", null, false, ConnectionProfile: profile);
 
         WorkspaceState captured = session.Capture([document]);
@@ -36,6 +37,7 @@ public sealed class WorkspaceSessionTests
         Assert.True(captured.DarkMode);
         Assert.Equal([favorite], captured.Favorites ?? []);
         Assert.Equal(18, captured.EditorFontSize);
+        Assert.Equal("F8", captured.ShortcutOverrides?["Export"]);
         Assert.Null(captured.Scripts);
         Assert.Equal([document], captured.Documents ?? []);
     }

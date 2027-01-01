@@ -16,7 +16,11 @@
     </ui:FluentWindow.Resources>
     <Window.InputBindings>
         <KeyBinding Key="W" Modifiers="Control" Command="{Binding EditorTabs.CloseTabCommand}"/>
+        <KeyBinding Key="F1" Command="ApplicationCommands.Help"/>
     </Window.InputBindings>
+    <Window.CommandBindings>
+        <CommandBinding Command="ApplicationCommands.Help" Executed="OpenKeyboardShortcuts"/>
+    </Window.CommandBindings>
     <Grid Background="{DynamicResource WorkbenchCanvas}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -42,6 +46,7 @@
                                          Foreground="{DynamicResource WorkbenchText}">
                             <MenuItem Header="History…" Command="{Binding DataContext.OpenHistoryCommand, RelativeSource={RelativeSource AncestorType={x:Type ContextMenu}}}"/>
                             <MenuItem Header="Favorites…" Command="{Binding DataContext.OpenFavoritesCommand, RelativeSource={RelativeSource AncestorType={x:Type ContextMenu}}}"/>
+                            <MenuItem Header="Keyboard shortcuts…" InputGestureText="F1" Click="OpenKeyboardShortcuts"/>
                             <Separator/>
                             <MenuItem Header="Vim mode" IsCheckable="True"
                                       IsChecked="{Binding DataContext.IsVimModeEnabled, Mode=OneWay, RelativeSource={RelativeSource AncestorType={x:Type ContextMenu}}}"
@@ -53,9 +58,9 @@
                     </ui:Button.ContextMenu>
                 </ui:Button>
                 <StackPanel Orientation="Horizontal">
-                    <ui:Button Content="Open SQL…" Command="{Binding EditorTabs.OpenScriptCommand}" Icon="{ui:SymbolIcon FolderOpen24}"
+                    <ui:Button x:Name="openSqlButton" Content="Open SQL…" Command="{Binding EditorTabs.OpenScriptCommand}" Icon="{ui:SymbolIcon FolderOpen24}"
                                ToolTip="Open SQL (Ctrl+O)" Margin="0,0,6,0"/>
-                    <ui:Button Content="Save SQL" Command="{Binding EditorTabs.SaveScriptCommand}" Icon="{ui:SymbolIcon Save24}"
+                    <ui:Button x:Name="saveSqlButton" Content="Save SQL" Command="{Binding EditorTabs.SaveScriptCommand}" Icon="{ui:SymbolIcon Save24}"
                                ToolTip="Save SQL (Ctrl+S)" Margin="0,0,6,0"/>
                 </StackPanel>
             </DockPanel>

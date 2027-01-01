@@ -72,7 +72,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow,
             editorTabCloseCoordinator,
             editorTabActions,
             editorZoomCoordinator,
-            completionCoordinator);
+            completionCoordinator,
+            shortcuts);
         editorKeyboardCoordinator = new EditorKeyboardCoordinator(
             viewModel.EditorTabs,
             editorTabViewHost,
@@ -80,10 +81,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow,
             connectionCoordinator,
             completionCoordinator,
             queryRunCommands,
-            executionPlanCommands);
+            executionPlanCommands,
+            shortcuts);
         viewModel.Explorer.PreviewRequested += PreviewExplorerObject;
         viewModel.Explorer.OpenDetailsRequested += ShowObjectDetails;
         RestoreWorkspace();
+        RefreshShortcutLabels();
         viewModel.ShowVimMode(WorkspaceSession.VimModeEnabled);
         workspaceInitialized = true;
         UpdateConnectionControls();

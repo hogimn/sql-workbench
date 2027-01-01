@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Media;
+using SqlWorkbench.Help;
 using FluentButton = Wpf.Ui.Controls.Button;
 
 namespace SqlWorkbench.Editor;
@@ -59,6 +60,15 @@ internal sealed class EditorTabCommandBar
     public FluentButton Rollback { get; } = new() { Content = "Rollback" };
 
     public EditorTabCommandBar() => View = CreateView();
+
+    public void RefreshShortcutLabels(WorkbenchShortcuts shortcuts)
+    {
+        Execute.ToolTip = $"Run the selected statement or the statement at the caret ({shortcuts.Display(ShortcutAction.Run)})";
+        Explain.ToolTip = $"Estimated execution plan ({shortcuts.Display(ShortcutAction.Explain)})";
+        Format.InputGestureText = shortcuts.Display(ShortcutAction.Format);
+        RunWithStats.InputGestureText = shortcuts.Display(ShortcutAction.RunWithStats);
+        RunScript.InputGestureText = shortcuts.Display(ShortcutAction.RunScript);
+    }
 
     public void ShowVimMode(string? mode)
     {

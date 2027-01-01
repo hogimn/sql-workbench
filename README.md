@@ -39,6 +39,10 @@ Open **Manage connections…** to add a connection profile, then select it from 
 
 ## Using the workbench
 
+Press **F1** or choose **Workspace → Keyboard shortcuts** to open the searchable shortcut list. Press **Esc** to close it.
+
+To change a shortcut, select its row in the shortcut list, press **F2** and enter the new key combination. **Esc** cancels the current cell edit. Choose **Save** to apply the changes to the workspace. Vim motions, pane navigation and the **F1** help key are fixed. The tables below show the defaults.
+
 With the SQL editor focused, use **F7** for an estimated execution plan. Use **Run with stats** or **Ctrl+Shift+Enter** for an actual execution plan. Plan commands can require database-specific permissions and have restrictions on eligible statements.
 
 SQL completion suggests columns for table aliases and common table expressions and can suggest join predicates from foreign keys.
@@ -61,6 +65,16 @@ In Vim Normal mode, press **Ctrl+W**, then **J** or **↓** to focus the result 
 | `Ctrl+O/I` | Go back or forward through result jumps. |
 
 With either grid focused, use **Ctrl+plus** or **Ctrl+minus** to change the font size of both grids. The workspace saves the grid font size separately from the editor font size.
+
+| Result area shortcut | Action |
+| --- | --- |
+| `Ctrl+Shift+D` | Toggle Diff mode. |
+| `Ctrl+Shift+R` | Switch between the row below and the row above. |
+| `Ctrl+Shift+C` | Toggle **Changed columns only**. |
+| `Ctrl+Shift+O` | Sort by the current column. Repeat to reverse the sort. |
+| `Ctrl+Shift+F` | Focus the grid's filter. Press **Enter** or **Esc** to return to the grid. |
+| `Ctrl+Shift+A` | Fetch all rows from the current result. |
+| `Ctrl+Shift+E` | Export the current grid to Excel. |
 
 Results load one page at a time. Use **Fetch next 200** to load another page or **Fetch all rows** to load the rest into the grid. **Export Excel** saves the fetched rows that match the current filter, in the current sort order. To export every row, fetch all rows and clear the filter before exporting.
 

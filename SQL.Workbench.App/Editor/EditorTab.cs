@@ -37,6 +37,11 @@ internal sealed class EditorTab : IConnectionTab, IQueryExecutionTab
     public EditorTabViewModel? ViewModel { get; private set; }
     public bool CanSetDefaultTitle => ViewModel is { CustomTitle: null, FilePath: null };
     public Button Execute => commandBar.Execute;
+    public void RefreshShortcutLabels(SqlWorkbench.Help.WorkbenchShortcuts shortcuts)
+    {
+        commandBar.RefreshShortcutLabels(shortcuts);
+        Results.RefreshShortcutLabels(shortcuts);
+    }
     public MenuItem Format => commandBar.Format;
     public MenuItem RunWithStats => commandBar.RunWithStats;
     public MenuItem RunScript => commandBar.RunScript;

@@ -49,7 +49,8 @@
                       Visibility="{Binding DiffMode, Converter={StaticResource BooleanVisibility}}"
                       VerticalAlignment="Center" Margin="0,4,12,4"
                       ToolTip="Keep the first column and hide columns with no changes (Ctrl+Shift+C)."/>
-            <TextBlock Text="{Binding ResultCount}" VerticalAlignment="Center" Margin="0,4,8,4"
+            <TextBlock x:Name="resultCount" Text="{Binding ResultCount}" VerticalAlignment="Center"
+                       Foreground="{DynamicResource WorkbenchMutedText}" Margin="0,4,8,4"
                        AutomationProperties.LiveSetting="Polite"/>
         </WrapPanel>
     </DockPanel>

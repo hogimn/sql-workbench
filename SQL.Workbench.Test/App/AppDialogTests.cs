@@ -313,6 +313,36 @@ public sealed partial class WorkbenchSmokeTests
     });
 
     [Fact]
+    public Task ResultCountUsesThemeMutedTextInDarkMode() => RunOnUiAsync(() =>
+    {
+        bool originalTheme = WorkbenchTheme.IsDark;
+        var directory = Directory.CreateTempSubdirectory("SqlWorkbench.ResultCountTheme.");
+        var window = new MainWindow(Path.Combine(directory.FullName, "workspace.json"))
+        {
+            ShowActivated = false,
+            ShowInTaskbar = false,
+            Opacity = 0
+        };
+        try
+        {
+            WorkbenchTheme.Apply(true);
+            window.Show();
+            var tabs = Assert.IsType<TabControl>(window.FindName("Tabs"));
+            var editor = Assert.IsType<EditorTab>(Assert.IsType<TabItem>(tabs.SelectedItem).Tag);
+            var resultCount = Assert.IsType<TextBlock>(editor.Results.FindName("resultCount"));
+
+            Assert.Same(Application.Current.Resources["WorkbenchMutedText"], resultCount.Foreground);
+        }
+        finally
+        {
+            window.Close();
+            WorkbenchTheme.Apply(originalTheme);
+            directory.Delete(recursive: true);
+        }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task ObjectDetailsShowsTabsSupportedByTheDatabaseAndObjectType() => RunOnUiAsync(() =>
     {
         var profile = new Profile("SQL Server demo", "127.0.0.1", "14339", "workbench_demo", "sa",

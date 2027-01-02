@@ -6,7 +6,7 @@ namespace SqlWorkbench.ViewModels;
 
 internal sealed class MainWindowViewModel : ViewModelBase
 {
-    private string status = "Open Connections to set up a database.";
+    private string status = "";
     private string themeMenuLabel = "Dark mode";
     private bool isVimModeEnabled;
 

@@ -153,12 +153,10 @@
                     <DockPanel Margin="10,8" LastChildFill="True">
                         <ui:Button Margin="0,0,6,0" Content="New SQL tab" Icon="{ui:SymbolIcon Add24}" Command="{Binding EditorTabs.NewTabCommand}"/>
                         <ui:Button Content="Close tab" Command="{Binding EditorTabs.CloseTabCommand}" ToolTip="Close tab (Ctrl+W)"/>
-                        <TextBlock Text="Tab connection" Margin="12,0,8,0" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource WorkbenchMutedText}"/>
                         <ui:Button x:Name="ConnectionPicker" Content="{Binding ConnectionPicker.Label}"
                                    AutomationProperties.Name="{Binding ConnectionPicker.AutomationName}"
                                    Command="{Binding ConnectionPicker.ShowSavedConnectionsCommand}" MaxWidth="240"
-                                   Icon="{ui:SymbolIcon Database24}" FontWeight="SemiBold"/>
+                                   Icon="{ui:SymbolIcon Database24}" FontWeight="SemiBold" Margin="6,0,0,0"/>
                         <ui:Button x:Name="ConnectButton" Content="{Binding ConnectionPicker.ConnectButtonLabel}" Command="{Binding ConnectionPicker.ReconnectCommand}"
                                    IsEnabled="{Binding ConnectionPicker.ConnectButtonEnabled}" Appearance="Primary"
                                    Visibility="{Binding ConnectionPicker.ShowConnectButton, Converter={StaticResource BooleanToVisibilityConverter}}" Margin="6,0,0,0"/>

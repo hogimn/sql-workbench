@@ -21,6 +21,14 @@ namespace SqlWorkbench.AppTests;
 public sealed class ViewModelTests
 {
     [Fact]
+    public void MainWindowViewModelStartsWithoutConnectionSetupPrompt()
+    {
+        var viewModel = CreateMainWindowViewModel();
+
+        Assert.Empty(viewModel.Status);
+    }
+
+    [Fact]
     public void MainWindowViewModelUpdatesThemeLabel()
     {
         var viewModel = CreateMainWindowViewModel();

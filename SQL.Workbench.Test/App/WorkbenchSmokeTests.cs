@@ -812,6 +812,32 @@ public sealed partial class WorkbenchSmokeTests(ITestOutputHelper output)
     });
 
     [Fact]
+    public Task ResultGridsShowThemeColoredColumnSeparators() => RunOnUiAsync(() =>
+    {
+        using var execution = new EditorExecutionState();
+        var pane = new QueryResultsPane(execution);
+        var window = new Window { Content = pane, Width = 800, Height = 400, ShowInTaskbar = false, Opacity = 0 };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            var resultGrid = Assert.IsType<DataGrid>(pane.FindName("grid"));
+            var diffGrid = Assert.IsType<DataGrid>(pane.FindName("diffDetailsGrid"));
+            var gridLineBrush = Application.Current.Resources["WorkbenchGridLine"];
+
+            Assert.Equal(DataGridGridLinesVisibility.All, resultGrid.GridLinesVisibility);
+            Assert.Equal(gridLineBrush, resultGrid.VerticalGridLinesBrush);
+            Assert.Equal(DataGridGridLinesVisibility.All, diffGrid.GridLinesVisibility);
+            Assert.Equal(gridLineBrush, diffGrid.VerticalGridLinesBrush);
+        }
+        finally
+        {
+            window.Close();
+        }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task LargeResultGridVirtualizesRowsAndKeepsDiffBindingsOffByDefault() => RunOnUiAsync(() =>
     {
         using var execution = new EditorExecutionState();

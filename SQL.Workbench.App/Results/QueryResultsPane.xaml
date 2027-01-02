@@ -65,6 +65,7 @@
               CurrentCellChanged="UpdateDiffDetailsFromCell" SelectionChanged="UpdateDiffDetailsFromRow"
               PreviewTextInput="HandleVimCharacter"
               AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+              GridLinesVisibility="All" VerticalGridLinesBrush="{DynamicResource WorkbenchGridLine}"
               EnableRowVirtualization="True" EnableColumnVirtualization="True"
               VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
               ScrollViewer.CanContentScroll="True"
@@ -105,6 +106,7 @@
                 </StackPanel>
                 <DataGrid x:Name="diffDetailsGrid" AutoGenerateColumns="False" IsReadOnly="True"
                           CanUserAddRows="False" HeadersVisibility="Column" PreviewTextInput="HandleVimCharacter"
+                          GridLinesVisibility="All" VerticalGridLinesBrush="{DynamicResource WorkbenchGridLine}"
                           SelectionUnit="CellOrRowHeader" ClipboardCopyMode="ExcludeHeader"
                           EnableRowVirtualization="True" EnableColumnVirtualization="True"
                           VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"

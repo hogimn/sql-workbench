@@ -58,6 +58,7 @@
                             <Setter Property="Background" Value="{DynamicResource WorkbenchHeader}"/>
                             <Setter Property="Foreground" Value="{DynamicResource WorkbenchText}"/>
                             <Setter Property="BorderBrush" Value="{DynamicResource WorkbenchBorder}"/>
+                            <Setter Property="BorderThickness" Value="0,0,1,1"/>
                             <Setter Property="FontWeight" Value="SemiBold"/>
                             <Setter Property="ContentTemplate">
                                 <Setter.Value>

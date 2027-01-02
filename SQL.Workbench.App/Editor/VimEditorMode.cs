@@ -1032,17 +1032,25 @@ internal sealed class VimEditorMode
         }
 
         int lastLine = startLine + rows.Length - 1;
-        while (Document.LineCount < lastLine)
+        Document.UndoStack.StartUndoGroup();
+        try
         {
-            Document.Insert(Document.TextLength, NewLine(LineAtNumber(Document.LineCount)));
+            while (Document.LineCount < lastLine)
+            {
+                Document.Insert(Document.TextLength, NewLine(LineAtNumber(Document.LineCount)));
+            }
+            for (int row = rows.Length - 1; row >= 0; row--)
+            {
+                var line = LineAtNumber(startLine + row);
+                int offset = OffsetAtVisualColumn(line, startColumn, pad: true);
+                Document.Insert(offset, rows[row]);
+            }
+            MoveTo(OffsetAtVisualColumn(LineAtNumber(startLine), startColumn, pad: false));
         }
-        for (int row = rows.Length - 1; row >= 0; row--)
+        finally
         {
-            var line = LineAtNumber(startLine + row);
-            int offset = OffsetAtVisualColumn(line, startColumn, pad: true);
-            Document.Insert(offset, rows[row]);
+            Document.UndoStack.EndUndoGroup();
         }
-        MoveTo(OffsetAtVisualColumn(LineAtNumber(startLine), startColumn, pad: false));
     }
 
     private void ResetCommand()

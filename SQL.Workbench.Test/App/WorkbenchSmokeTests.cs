@@ -801,6 +801,8 @@ public sealed partial class WorkbenchSmokeTests(ITestOutputHelper output)
             Assert.Equal(2, pastedLines.Length);
             Assert.Equal("SELECT 1ALPHA BETA\t1", pastedLines[0]);
             Assert.Equal("        GAMMA DELTA\t2", pastedLines[1]);
+            Assert.True(vim.HandleKey(Key.U, ModifierKeys.None));
+            Assert.Equal("SELECT 1", editor.Text);
         }
         finally
         {

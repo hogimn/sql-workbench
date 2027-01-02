@@ -10,6 +10,7 @@ using SqlWorkbench.QueryEditing;
 using SqlWorkbench.Queries;
 using SqlWorkbench.DatabaseProviders.QueryExecution.Queries;
 using SqlWorkbench.DatabaseProviders.QueryExecution.Plans;
+using SqlWorkbench.Explorer;
 using SqlWorkbench.Workspace;
 using System.Data;
 using System.IO;
@@ -589,12 +590,21 @@ public sealed partial class WorkbenchSmokeTests
             var coordinator = Assert.IsType<EditorKeyboardCoordinator>(typeof(MainWindow)
                 .GetField("editorKeyboardCoordinator", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .GetValue(window));
+            editor.Vim.SetEnabled(true);
+            Assert.True(editor.Vim.HandleKey(Key.I, ModifierKeys.None));
 
             bool handled = await coordinator.HandleAsync(new EditorKeyboardInput(
-                Key.Enter, Key.None, ModifierKeys.Control, editor, IsSqlEditorFocused: false));
+                Key.Enter, Key.None, ModifierKeys.Control, editor, IsSqlEditorFocused: true));
 
             Assert.True(handled);
+            Assert.True(editor.Vim.IsNormal);
             Assert.Equal("Choose a saved database connection for this tab.", editor.Results.Feedback);
+
+            var focusCoordinator = Assert.IsType<ExplorerFocusCoordinator>(typeof(MainWindow)
+                .GetField("explorerFocusCoordinator", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .GetValue(window));
+            Assert.True(focusCoordinator.HandleWindowCommand(editor, editorFocused: true, Key.W, ModifierKeys.Control));
+            Assert.True(focusCoordinator.HandleWindowCommand(editor, editorFocused: true, Key.J, ModifierKeys.None));
         }
         finally
         {

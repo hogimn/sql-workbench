@@ -129,6 +129,14 @@ internal sealed class VimEditorMode
         return handled;
     }
 
+    public void ReturnToNormalMode()
+    {
+        if (IsEnabled)
+        {
+            HandleKey(Key.Escape, ModifierKeys.None);
+        }
+    }
+
     private bool TrySelectRegister(char command)
     {
         if (expectingRegister && command != '\0')

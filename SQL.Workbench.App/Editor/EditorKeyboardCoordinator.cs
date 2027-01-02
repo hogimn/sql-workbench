@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Input;
 using SqlWorkbench.Connections;
 using SqlWorkbench.Explorer;
@@ -58,6 +59,14 @@ internal sealed class EditorKeyboardCoordinator(
                 await completionCoordinator.ShowAsync(editor);
                 return;
             }
+        }
+
+        if (editor is { IsRenaming: false } &&
+            IsRunShortcut(shortcutKey, modifiers))
+        {
+            e.Handled = true;
+            await HandleAsync(new EditorKeyboardInput(shortcutKey, e.SystemKey, modifiers, editor, editorFocused));
+            return;
         }
 
         e.Handled = await HandleAsync(new EditorKeyboardInput(shortcutKey, e.SystemKey, modifiers, editor, editorFocused));
@@ -127,9 +136,17 @@ internal sealed class EditorKeyboardCoordinator(
         }
 
         bool collectStatistics = shortcuts.Matches(ShortcutAction.RunWithStats, key, input.Modifiers);
-        if (collectStatistics || shortcuts.Matches(ShortcutAction.Run, key, input.Modifiers))
+        if (IsRunShortcut(key, input.Modifiers))
         {
-            await RunStatementAsync(editor, collectStatistics);
+            FocusEditorIfSelected(editor);
+            try
+            {
+                await RunStatementAsync(editor, collectStatistics, input.IsSqlEditorFocused);
+            }
+            finally
+            {
+                QueueFocusEditorIfSelected(editor);
+            }
             return true;
         }
 
@@ -160,11 +177,36 @@ internal sealed class EditorKeyboardCoordinator(
         return false;
     }
 
-    private async Task RunStatementAsync(EditorTab editor, bool collectStatistics)
+    private void FocusEditorIfSelected(EditorTab editor)
+    {
+        if (editorTabViewHost.SelectedEditor != editor)
+        {
+            return;
+        }
+
+        Window? window = Window.GetWindow(editor.Sql);
+        window?.Activate();
+        editor.Sql.TextArea.Focus();
+    }
+
+    private void QueueFocusEditorIfSelected(EditorTab editor) =>
+        _ = editor.Sql.Dispatcher.InvokeAsync(() => FocusEditorIfSelected(editor),
+            System.Windows.Threading.DispatcherPriority.Input);
+
+    private bool IsRunShortcut(Key key, ModifierKeys modifiers) =>
+        shortcuts.Matches(ShortcutAction.Run, key, modifiers) ||
+        shortcuts.Matches(ShortcutAction.RunWithStats, key, modifiers);
+
+    private async Task RunStatementAsync(EditorTab editor, bool collectStatistics, bool fromSqlEditor)
     {
         if (editorTabCloseCoordinator.IsClosing || editor.Database.IsConnecting)
         {
             return;
+        }
+
+        if (fromSqlEditor)
+        {
+            editor.Vim.ReturnToNormalMode();
         }
 
         if (editor.Database.Current == null)

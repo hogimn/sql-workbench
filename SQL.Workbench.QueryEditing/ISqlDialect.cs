@@ -18,6 +18,7 @@ public interface ISqlDialect
     string SelectAll(DatabaseObject item) => $"SELECT * FROM {FormatQualifiedName(item)}";
     SqlStatement SelectStatement(string text, int caret, string selection);
     IReadOnlyList<SqlStatement> SelectScript(string text, string selection);
+    IReadOnlyList<SqlObjectReference> FindObjectReferences(string text) => [];
     IReadOnlyList<string> FindBindNames(string text);
     SqlCompletionContext? GetCompletionContext(string text, int caret, string? defaultSchema);
     IEnumerable<SqlCompletionItem> ExpressionSuggestions();

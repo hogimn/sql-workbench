@@ -179,6 +179,9 @@ public sealed partial class WorkbenchSmokeTests(ITestOutputHelper output)
         var objects = new ListBox { SelectionMode = SelectionMode.Single };
         objects.Items.Add("EMPLOYEES");
         objects.Items.Add("DEPARTMENT_REPORT");
+        var queryObjects = new ListBox { SelectionMode = SelectionMode.Single };
+        queryObjects.Items.Add("EMPLOYEES");
+        queryObjects.Items.Add("DEPARTMENTS");
         var objectFilter = new TextBox();
         var vimSearchBar = new StackPanel { Visibility = Visibility.Collapsed };
         var vimSearchPrompt = new Label { Content = "/" };
@@ -192,6 +195,8 @@ public sealed partial class WorkbenchSmokeTests(ITestOutputHelper output)
         DockPanel.SetDock(vimSearchBar, Dock.Bottom);
         explorerLayout.Children.Add(objectFilter);
         explorerLayout.Children.Add(vimSearchBar);
+        DockPanel.SetDock(queryObjects, Dock.Bottom);
+        explorerLayout.Children.Add(queryObjects);
         explorerLayout.Children.Add(objects);
         var explorerPane = new System.Windows.Controls.Border { Child = explorerLayout };
         var editor = new EditorTab("select 1", "SQL", 15, new TabConnectionState(null, null));
@@ -206,7 +211,7 @@ public sealed partial class WorkbenchSmokeTests(ITestOutputHelper output)
         layout.Children.Add(tabs);
         var window = new Window { Content = layout, Width = 1000, Height = 600, ShowInTaskbar = false, Opacity = 0 };
         var shortcuts = new WorkbenchShortcuts();
-        var coordinator = new ExplorerFocusCoordinator(explorerPane, objects, objectFilter,
+        var coordinator = new ExplorerFocusCoordinator(explorerPane, objects, queryObjects, objectFilter,
             vimSearchBar, vimSearchPrompt, vimSearchInput, vimSearchStatus, shortcuts);
         bool WindowCommand(Key key, ModifierKeys modifiers = ModifierKeys.None) =>
             coordinator.HandleWindowCommand(editor, editor.Sql.IsKeyboardFocusWithin, key, modifiers);
@@ -246,6 +251,32 @@ public sealed partial class WorkbenchSmokeTests(ITestOutputHelper output)
             Assert.True(coordinator.HandleShortcut(Key.Enter, ModifierKeys.None));
             Assert.True(objects.IsKeyboardFocusWithin);
             Assert.Equal(0, objects.SelectedIndex);
+
+            Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
+            Assert.True(WindowCommand(Key.J));
+            Assert.True(queryObjects.IsKeyboardFocusWithin);
+            Assert.True(WindowCommand(Key.J));
+            Assert.Equal(1, queryObjects.SelectedIndex);
+            Assert.True(WindowCommand(Key.Y));
+            Assert.True(WindowCommand(Key.Y));
+            Assert.Equal("DEPARTMENTS", coordinator.RegisterText);
+            Assert.True(WindowCommand(Key.OemQuestion));
+            Assert.True(vimSearchInput.IsKeyboardFocusWithin);
+            vimSearchInput.Text = "EMP";
+            Assert.True(coordinator.HandleShortcut(Key.Enter, ModifierKeys.None));
+            Assert.Equal(0, queryObjects.SelectedIndex);
+            Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
+            Assert.True(WindowCommand(Key.K));
+            Assert.True(objects.IsKeyboardFocusWithin);
+            Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
+            Assert.True(WindowCommand(Key.J));
+            Assert.True(queryObjects.IsKeyboardFocusWithin);
+            Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
+            Assert.True(WindowCommand(Key.Right));
+            Assert.True(editor.Sql.IsKeyboardFocusWithin);
+            Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
+            Assert.True(WindowCommand(Key.Left));
+            Assert.True(queryObjects.IsKeyboardFocusWithin);
 
             double explorerWidth = layout.ColumnDefinitions[0].ActualWidth;
             Assert.True(WindowCommand(Key.D1));
@@ -409,6 +440,15 @@ public sealed partial class WorkbenchSmokeTests(ITestOutputHelper output)
             Assert.True(WindowCommand(Key.Left));
             Assert.True(objects.IsKeyboardFocusWithin);
             Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
+            Assert.True(WindowCommand(Key.J));
+            Assert.True(queryObjects.IsKeyboardFocusWithin);
+            Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
+            Assert.True(WindowCommand(Key.Right));
+            Assert.True(resultGrid.IsKeyboardFocusWithin);
+            Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
+            Assert.True(WindowCommand(Key.Left));
+            Assert.True(queryObjects.IsKeyboardFocusWithin);
+            Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
             Assert.True(WindowCommand(Key.Right));
             Assert.True(resultGrid.IsKeyboardFocusWithin);
         }
@@ -424,6 +464,7 @@ public sealed partial class WorkbenchSmokeTests(ITestOutputHelper output)
     public Task ExplorerObjectListSupportsVimNavigationSearchAndJumps() => RunOnUiAsync(() =>
     {
         var objects = new ListBox { SelectionMode = SelectionMode.Single };
+        var queryObjects = new ListBox { SelectionMode = SelectionMode.Single };
         foreach (string name in new[]
         {
             "ALPHA", "BETA", "DELTA", "GAMMA", "OMEGA", "THETA", "IOTA", "KAPPA", "LAMBDA", "MU", "NU", "OMICRON"
@@ -444,6 +485,8 @@ public sealed partial class WorkbenchSmokeTests(ITestOutputHelper output)
         DockPanel.SetDock(vimSearchBar, Dock.Bottom);
         explorerLayout.Children.Add(objectFilter);
         explorerLayout.Children.Add(vimSearchBar);
+        DockPanel.SetDock(queryObjects, Dock.Bottom);
+        explorerLayout.Children.Add(queryObjects);
         explorerLayout.Children.Add(objects);
         var explorerPane = new System.Windows.Controls.Border { Child = explorerLayout };
         var editor = new EditorTab("select 1", "SQL", 15, new TabConnectionState(null, null));
@@ -456,7 +499,7 @@ public sealed partial class WorkbenchSmokeTests(ITestOutputHelper output)
             ShowInTaskbar = false,
             Opacity = 0
         };
-        var coordinator = new ExplorerFocusCoordinator(explorerPane, objects, objectFilter,
+        var coordinator = new ExplorerFocusCoordinator(explorerPane, objects, queryObjects, objectFilter,
             vimSearchBar, vimSearchPrompt, vimSearchInput, vimSearchStatus, new WorkbenchShortcuts());
 
         bool KeyDown(Key key, ModifierKeys modifiers = ModifierKeys.None) =>
@@ -602,6 +645,7 @@ public sealed partial class WorkbenchSmokeTests(ITestOutputHelper output)
     public Task ExplorerListSupportsVimYanksVisualBlockAndClipboardRegister() => RunOnUiAsync(() =>
     {
         var objects = new ListBox { SelectionMode = SelectionMode.Single };
+        var queryObjects = new ListBox { SelectionMode = SelectionMode.Single };
         objects.Items.Add("ALPHA BETA");
         objects.Items.Add("GAMMA DELTA");
         objects.Items.Add("OMEGA THETA");
@@ -618,6 +662,8 @@ public sealed partial class WorkbenchSmokeTests(ITestOutputHelper output)
         DockPanel.SetDock(vimSearchBar, Dock.Bottom);
         explorerLayout.Children.Add(objectFilter);
         explorerLayout.Children.Add(vimSearchBar);
+        DockPanel.SetDock(queryObjects, Dock.Bottom);
+        explorerLayout.Children.Add(queryObjects);
         explorerLayout.Children.Add(objects);
         var explorerPane = new System.Windows.Controls.Border { Child = explorerLayout };
         var registerStore = new VimRegisterStore();
@@ -625,7 +671,7 @@ public sealed partial class WorkbenchSmokeTests(ITestOutputHelper output)
         editor.Vim.SetEnabled(true);
         var window = new Window { Content = explorerPane, Width = 400, Height = 300, ShowInTaskbar = false, Opacity = 0 };
         string? clipboard = null;
-        var coordinator = new ExplorerFocusCoordinator(explorerPane, objects, objectFilter,
+        var coordinator = new ExplorerFocusCoordinator(explorerPane, objects, queryObjects, objectFilter,
             vimSearchBar, vimSearchPrompt, vimSearchInput, vimSearchStatus, new WorkbenchShortcuts(),
             text => { clipboard = text; return true; }, registerStore);
 

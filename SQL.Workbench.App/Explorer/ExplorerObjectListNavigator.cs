@@ -5,6 +5,7 @@ using ICSharpCode.AvalonEdit.Document;
 using SqlWorkbench.DatabaseProviders.Contracts;
 using SqlWorkbench.Editor;
 using SqlWorkbench.Mvvm;
+using SqlWorkbench.QueryEditing;
 
 namespace SqlWorkbench.Explorer;
 
@@ -601,6 +602,7 @@ internal sealed class ExplorerObjectListNavigator
     private static string ItemText(object? item) => item switch
     {
         DatabaseObject databaseObject => databaseObject.Name,
+        SqlObjectReference reference => reference.Label,
         ListBoxItem listBoxItem => listBoxItem.Content?.ToString() ?? "",
         _ => item?.ToString() ?? ""
     };

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using SqlWorkbench.DatabaseProviders.Contracts;
+using SqlWorkbench.QueryEditing;
 
 namespace SqlWorkbench.Explorer;
 
@@ -9,6 +10,8 @@ internal sealed class ExplorerViewModel : ViewModelBase
     private string? selectedSchema;
     private string objectFilter = "";
     private DatabaseObject? selectedObject;
+    private SqlObjectReference? selectedQueryObject;
+    private DatabaseObject? selectedQueryDatabaseObject;
     private bool canPreview;
     private bool canOpenDetails;
     private string status = "";
@@ -18,6 +21,7 @@ internal sealed class ExplorerViewModel : ViewModelBase
 
     public ObservableCollection<string> Schemas { get; } = [];
     public ObservableCollection<DatabaseObject> Objects { get; } = [];
+    public ObservableCollection<SqlObjectReference> QueryObjects { get; } = [];
     public ObservableCollection<ColumnInfo> Columns { get; } = [];
     internal IReadOnlyList<DatabaseObject> AllObjects => allObjects;
     public string? SelectedSchema
@@ -40,6 +44,29 @@ internal sealed class ExplorerViewModel : ViewModelBase
         {
             if (Set(ref selectedObject, value))
             {
+                if (value != null && selectedQueryObject != null)
+                {
+                    selectedQueryObject = null;
+                    selectedQueryDatabaseObject = null;
+                    Raise(nameof(SelectedQueryObject));
+                }
+                _ = LoadColumnsAsync();
+            }
+        }
+    }
+    public SqlObjectReference? SelectedQueryObject
+    {
+        get => selectedQueryObject;
+        set
+        {
+            if (Set(ref selectedQueryObject, value))
+            {
+                selectedQueryDatabaseObject = value is null ? null : ResolveQueryObject(value);
+                if (value != null && selectedObject != null)
+                {
+                    selectedObject = null;
+                    Raise(nameof(SelectedObject));
+                }
                 _ = LoadColumnsAsync();
             }
         }
@@ -47,6 +74,7 @@ internal sealed class ExplorerViewModel : ViewModelBase
     public bool CanPreview { get => canPreview; private set => Set(ref canPreview, value); }
     public bool CanOpenDetails { get => canOpenDetails; private set => Set(ref canOpenDetails, value); }
     public string Status { get => status; private set => Set(ref status, value); }
+    public bool HasQueryObjects => QueryObjects.Count > 0;
     public RelayCommand PreviewCommand { get; }
     public RelayCommand OpenDetailsCommand { get; }
     public event Action<TabConnection, DatabaseObject>? PreviewRequested;
@@ -60,6 +88,11 @@ internal sealed class ExplorerViewModel : ViewModelBase
 
     public async Task RefreshAsync(TabConnectionState? connectionState)
     {
+        if (!ReferenceEquals(activeConnectionState, connectionState))
+        {
+            activeConnectionState?.UnsubscribeFromLastExecutedObjectReferences(OnLastExecutedObjectReferencesChanged);
+            connectionState?.SubscribeToLastExecutedObjectReferences(OnLastExecutedObjectReferencesChanged);
+        }
         activeConnectionState = connectionState;
         int request = ++objectRequestId;
         ++columnRequestId;
@@ -69,6 +102,7 @@ internal sealed class ExplorerViewModel : ViewModelBase
         Columns.Clear();
         ClearSelectedObject();
         ClearSelectedSchema();
+        SetQueryObjects(connectionState?.LastExecutedObjectReferences ?? []);
         UpdateObjectCommands(null);
 
         if (connectionState?.Current is not { } connection)
@@ -122,10 +156,13 @@ internal sealed class ExplorerViewModel : ViewModelBase
         int request = ++objectRequestId;
         allObjects = [];
         Objects.Clear();
-        Columns.Clear();
+        if (selectedQueryDatabaseObject == null)
+        {
+            Columns.Clear();
+        }
         ClearSelectedObject();
-        UpdateObjectCommands(null);
         var connectionState = activeConnectionState;
+        UpdateObjectCommands(connectionState?.Current);
         if (connectionState?.Current is not { } connection || SelectedSchema is not { } schema)
         {
             return;
@@ -164,6 +201,25 @@ internal sealed class ExplorerViewModel : ViewModelBase
         }
     }
 
+    private void OnLastExecutedObjectReferencesChanged(TabConnectionState connectionState)
+    {
+        if (ReferenceEquals(activeConnectionState, connectionState))
+        {
+            SetQueryObjects(connectionState.LastExecutedObjectReferences);
+        }
+    }
+
+    private void SetQueryObjects(IReadOnlyList<SqlObjectReference> references)
+    {
+        SelectedQueryObject = null;
+        QueryObjects.Clear();
+        foreach (SqlObjectReference reference in references)
+        {
+            QueryObjects.Add(reference);
+        }
+        Raise(nameof(HasQueryObjects));
+    }
+
     private void ClearSelectedObject()
     {
         if (selectedObject != null)
@@ -188,8 +244,9 @@ internal sealed class ExplorerViewModel : ViewModelBase
         Columns.Clear();
         var connectionState = activeConnectionState;
         var connection = connectionState?.Current;
-        UpdateObjectCommands(connection != null && SelectedObject != null ? connection : null);
-        if (connectionState == null || connection == null || SelectedObject is not { } item)
+        DatabaseObject? selectedItem = selectedQueryDatabaseObject ?? SelectedObject;
+        UpdateObjectCommands(connection != null && selectedItem != null ? connection : null);
+        if (connectionState == null || connection == null || selectedItem is not { } item)
         {
             return;
         }
@@ -214,9 +271,18 @@ internal sealed class ExplorerViewModel : ViewModelBase
         }
     }
 
+    private DatabaseObject ResolveQueryObject(SqlObjectReference reference)
+    {
+        string schema = reference.Schema ?? activeConnectionState?.Current?.DefaultSchema ?? SelectedSchema ?? "";
+        return allObjects.FirstOrDefault(item =>
+                string.Equals(item.Schema, schema, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(item.Name, reference.Name, StringComparison.OrdinalIgnoreCase))
+            ?? new DatabaseObject(schema, reference.Name, "TABLE");
+    }
+
     private void PreviewSelectedObject()
     {
-        if (activeConnectionState?.Current is { } connection && SelectedObject is { } item)
+        if (activeConnectionState?.Current is { } connection && (selectedQueryDatabaseObject ?? SelectedObject) is { } item)
         {
             PreviewRequested?.Invoke(connection, item);
         }
@@ -224,7 +290,7 @@ internal sealed class ExplorerViewModel : ViewModelBase
 
     private void OpenSelectedObjectDetails()
     {
-        if (activeConnectionState?.Current is { } connection && SelectedObject is { } item)
+        if (activeConnectionState?.Current is { } connection && (selectedQueryDatabaseObject ?? SelectedObject) is { } item)
         {
             OpenDetailsRequested?.Invoke(connection, item);
         }
@@ -232,7 +298,7 @@ internal sealed class ExplorerViewModel : ViewModelBase
 
     private void UpdateObjectCommands(TabConnection? connection)
     {
-        CanPreview = CanOpenDetails = connection != null && SelectedObject != null;
+        CanPreview = CanOpenDetails = connection != null && (selectedQueryDatabaseObject ?? SelectedObject) != null;
         PreviewCommand.NotifyCanExecuteChanged();
         OpenDetailsCommand.NotifyCanExecuteChanged();
     }

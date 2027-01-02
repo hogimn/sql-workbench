@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using SqlWorkbench.QueryEditing;
 
 namespace SqlWorkbench.Connections;
 
@@ -13,6 +14,14 @@ internal sealed class TabConnectionState(Profile? profile, TabConnection? connec
     public int MetadataRequests { get; set; }
     public IReadOnlyList<string>? Schemas { get; set; }
     public string? SelectedSchema { get; set; }
+    public IReadOnlyList<SqlObjectReference> LastExecutedObjectReferences { get; private set; } = [];
+    public event Action<TabConnectionState>? LastExecutedObjectReferencesChanged;
+
+    public void SubscribeToLastExecutedObjectReferences(Action<TabConnectionState> observer) =>
+        LastExecutedObjectReferencesChanged += observer;
+
+    public void UnsubscribeFromLastExecutedObjectReferences(Action<TabConnectionState> observer) =>
+        LastExecutedObjectReferencesChanged -= observer;
 
     public TabConnection? ReadyConnection => !IsConnecting && !Execution.IsBusy ? Current : null;
 
@@ -34,11 +43,18 @@ internal sealed class TabConnectionState(Profile? profile, TabConnection? connec
         Execution.LastDatabaseActivity = Stopwatch.GetTimestamp();
         Schemas = null;
         SelectedSchema = null;
+        SetLastExecutedObjectReferences([]);
     }
 
     public void Disconnect()
     {
         Execution.Dispose();
         Current = null;
+    }
+
+    public void SetLastExecutedObjectReferences(IReadOnlyList<SqlObjectReference> references)
+    {
+        LastExecutedObjectReferences = references;
+        LastExecutedObjectReferencesChanged?.Invoke(this);
     }
 }

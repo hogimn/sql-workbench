@@ -53,7 +53,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow,
         completionCoordinator = new SqlCompletionCoordinator(editorTabViewHost, viewModel.Explorer);
         DataContext = viewModel;
         InitializeComponent();
-        explorerFocusCoordinator = new ExplorerFocusCoordinator(DatabaseExplorer, Objects, ObjectFilter,
+        explorerFocusCoordinator = new ExplorerFocusCoordinator(DatabaseExplorer, Objects, QueryObjects, ObjectFilter,
             ObjectVimSearchBar, ObjectVimSearchPrompt, ObjectVimSearchInput, ObjectVimSearchStatus, shortcuts,
             registerStore: vimRegisterStore);
         editorTabCloseCoordinator = new EditorTabCloseCoordinator(

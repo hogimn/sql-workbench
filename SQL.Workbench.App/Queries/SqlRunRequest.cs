@@ -1,4 +1,5 @@
 using SqlWorkbench.DatabaseProviders.Contracts;
+using SqlWorkbench.QueryEditing;
 
 namespace SqlWorkbench.Queries;
 
@@ -13,6 +14,8 @@ internal sealed class SqlRunRequest
 {
     private readonly IReadOnlyList<SqlStatement> statements;
     private readonly IReadOnlyList<string>[] bindNamesByStatement;
+    private readonly IReadOnlyList<SqlObjectReference>[] objectReferencesByStatement;
+    private readonly StringComparer identifierComparer;
 
     public SqlRunMode Mode { get; }
     public bool IsScript => Mode == SqlRunMode.Script;
@@ -23,7 +26,9 @@ internal sealed class SqlRunRequest
     {
         Mode = mode;
         this.statements = statements;
+        identifierComparer = dialect.IdentifierComparer;
         bindNamesByStatement = [.. statements.Select(statement => dialect.FindBindNames(statement.Text))];
+        objectReferencesByStatement = [.. statements.Select(statement => dialect.FindObjectReferences(statement.Text))];
         BindNames = [.. bindNamesByStatement.SelectMany(names => names).Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 
@@ -52,5 +57,23 @@ internal sealed class SqlRunRequest
             commands.Add(new SqlCommandRequest(statements[index], binds));
         }
         return commands;
+    }
+
+    public IReadOnlyList<SqlObjectReference> ObjectReferencesForCompletedStatements(int completedCount)
+    {
+        var references = new List<SqlObjectReference>();
+        var seen = new HashSet<string>(identifierComparer);
+        for (int index = 0; index < Math.Min(completedCount, objectReferencesByStatement.Length); index++)
+        {
+            foreach (SqlObjectReference reference in objectReferencesByStatement[index])
+            {
+                string key = $"{reference.Database}\0{reference.Schema}\0{reference.Name}";
+                if (seen.Add(key))
+                {
+                    references.Add(reference);
+                }
+            }
+        }
+        return references;
     }
 }

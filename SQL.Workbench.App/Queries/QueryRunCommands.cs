@@ -63,6 +63,8 @@ internal sealed class QueryRunCommands(IQueryExecutionUi queryUi, QueryHistoryRe
                 clearedLocalTransaction |= statement.Operation == SqlOperation.Rollback && session.LastRollbackWasLocal;
                 lastResult = result;
                 statementsCompleted++;
+                editor.Database.SetLastExecutedObjectReferences(
+                    request.ObjectReferencesForCompletedStatements(statementsCompleted));
                 execution.NotifySessionChanged();
                 EditorQueryPresentation.ShowResult(editor, request.IsScript, statementsCompleted, statement.Text, result);
             }

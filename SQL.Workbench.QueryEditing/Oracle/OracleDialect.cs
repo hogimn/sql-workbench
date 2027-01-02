@@ -17,6 +17,7 @@ public sealed class OracleDialect : ISqlDialect
     public string FormatIdentifier(string name) => OracleIdentifier.Format(name);
     public SqlStatement SelectStatement(string text, int caret, string selection) => OracleQueryText.SelectStatement(text, caret, selection);
     public IReadOnlyList<SqlStatement> SelectScript(string text, string selection) => OracleQueryText.SelectScript(text, selection);
+    public IReadOnlyList<SqlObjectReference> FindObjectReferences(string text) => OracleQueryText.FindObjectReferences(text);
     public IReadOnlyList<string> FindBindNames(string text) => OracleQueryText.BindNames(text);
 
     public SqlCompletionContext? GetCompletionContext(string text, int caret, string? defaultSchema) =>

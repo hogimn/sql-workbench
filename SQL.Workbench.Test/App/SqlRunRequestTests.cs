@@ -3,6 +3,7 @@ using SqlWorkbench.Queries;
 using SqlWorkbench.DatabaseProviders.Contracts;
 using SqlWorkbench.QueryEditing;
 using SqlWorkbench.DatabaseProviders.QueryExecution.Queries;
+using SqlWorkbench.QueryEditing.SqlServer;
 using Xunit;
 
 namespace SqlWorkbench.AppTests;
@@ -51,5 +52,21 @@ public sealed class SqlRunRequestTests
         {
             Assert.Equal(provider.Id, SqlDialectCatalog.Get(provider.Id).ProviderId);
         }
+    }
+
+    [Fact]
+    public void TracksOnlySuccessfullyCompletedScriptTablesAndDeduplicatesReferences()
+    {
+        const string sql = """
+            SELECT * FROM dbo.Employees;
+            GO
+            SELECT * FROM dbo.Employees e JOIN sales.Departments d ON d.Id = e.DepartmentId;
+            """;
+        var request = SqlRunRequest.Prepare(sql, 0, "", SqlRunMode.Script, new SqlServerDialect());
+
+        Assert.Empty(request.ObjectReferencesForCompletedStatements(0));
+        Assert.Equal(["dbo.Employees"], request.ObjectReferencesForCompletedStatements(1).Select(item => item.Label));
+        Assert.Equal(["dbo.Employees", "sales.Departments"],
+            request.ObjectReferencesForCompletedStatements(2).Select(item => item.Label));
     }
 }

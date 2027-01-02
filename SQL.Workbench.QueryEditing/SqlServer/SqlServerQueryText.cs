@@ -40,6 +40,9 @@ public static class SqlServerQueryText
         return [.. collector.References.Where(name => !collector.Declarations.Contains(name))];
     }
 
+    public static IReadOnlyList<SqlObjectReference> FindObjectReferences(string sql) =>
+        SqlServerObjectReferences.Find(sql);
+
     private static TSqlScript Parse(string sql)
     {
         using var reader = new StringReader(sql);

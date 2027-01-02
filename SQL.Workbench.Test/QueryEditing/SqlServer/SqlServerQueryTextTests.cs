@@ -241,4 +241,24 @@ public sealed class SqlServerQueryTextTests
         Assert.Equal("\"Employees\"", oracle.FormatQualifiedName(item));
         Assert.Equal("Employees", sqlServer.FormatQualifiedName(item));
     }
+
+    [Fact]
+    public void FindsSqlServerTablesThroughJoinsAndExcludesCteNames()
+    {
+        const string sql = """
+            WITH active_orders AS (
+                SELECT o.OrderId, i.Name
+                FROM sales.orders AS o
+                JOIN dbo.items AS i ON i.ItemId = o.ItemId
+            )
+            SELECT a.OrderId
+            FROM active_orders AS a
+            JOIN [Reporting].[monthly sales] AS r ON r.OrderId = a.OrderId
+            """;
+
+        Assert.Equal(
+            [new SqlObjectReference("orders", "sales"), new SqlObjectReference("items", "dbo"),
+                new SqlObjectReference("monthly sales", "Reporting")],
+            SqlServerQueryText.FindObjectReferences(sql));
+    }
 }

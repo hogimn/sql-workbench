@@ -6,27 +6,52 @@ using SqlWorkbench.Help;
 
 namespace SqlWorkbench.Explorer;
 
-internal sealed class ExplorerFocusCoordinator(
-    FrameworkElement explorerPane,
-    ListBox objects,
-    TextBox objectFilter,
-    StackPanel vimSearchBar,
-    Label vimSearchPrompt,
-    TextBox vimSearchInput,
-    TextBlock vimSearchStatus,
-    WorkbenchShortcuts shortcuts,
-    Func<string, bool>? copyToClipboard = null,
-    VimRegisterStore? registerStore = null)
+internal sealed class ExplorerFocusCoordinator
 {
-    private readonly ExplorerObjectListNavigator listNavigator =
-        new(objects, objectFilter, vimSearchBar, vimSearchPrompt, vimSearchInput, vimSearchStatus,
-            copyToClipboard, registerStore);
+    private readonly FrameworkElement explorerPane;
+    private readonly ListBox objects;
+    private readonly ListBox queryObjects;
+    private readonly TextBox objectFilter;
+    private readonly StackPanel vimSearchBar;
+    private readonly Label vimSearchPrompt;
+    private readonly TextBox vimSearchInput;
+    private readonly TextBlock vimSearchStatus;
+    private readonly WorkbenchShortcuts shortcuts;
+    private readonly ExplorerObjectListNavigator listNavigator;
+    private readonly ExplorerObjectListNavigator queryListNavigator;
     private EditorTab? pendingVimWindowCommand;
     private int pendingVimWindowCount;
     private Action? restorePreviousLocation;
+    private bool lastFocusedQueryList;
+
+    public ExplorerFocusCoordinator(FrameworkElement explorerPane, ListBox objects, ListBox queryObjects,
+        TextBox objectFilter, StackPanel vimSearchBar, Label vimSearchPrompt, TextBox vimSearchInput,
+        TextBlock vimSearchStatus, WorkbenchShortcuts shortcuts, Func<string, bool>? copyToClipboard = null,
+        VimRegisterStore? registerStore = null)
+    {
+        this.explorerPane = explorerPane;
+        this.objects = objects;
+        this.queryObjects = queryObjects;
+        this.objectFilter = objectFilter;
+        this.vimSearchBar = vimSearchBar;
+        this.vimSearchPrompt = vimSearchPrompt;
+        this.vimSearchInput = vimSearchInput;
+        this.vimSearchStatus = vimSearchStatus;
+        this.shortcuts = shortcuts;
+        listNavigator = new ExplorerObjectListNavigator(objects, objectFilter, vimSearchBar, vimSearchPrompt,
+            vimSearchInput, vimSearchStatus, copyToClipboard, registerStore);
+        queryListNavigator = new ExplorerObjectListNavigator(queryObjects, objectFilter, vimSearchBar, vimSearchPrompt,
+            vimSearchInput, vimSearchStatus, copyToClipboard, registerStore);
+        objects.GotKeyboardFocus += (_, _) => lastFocusedQueryList = false;
+        queryObjects.GotKeyboardFocus += (_, _) => lastFocusedQueryList = true;
+    }
 
     public bool IsFocused => explorerPane.IsKeyboardFocusWithin;
-    internal string RegisterText => listNavigator.RegisterText;
+    internal string RegisterText => ActiveListNavigator.RegisterText;
+
+    private ExplorerObjectListNavigator ActiveListNavigator => lastFocusedQueryList ? queryListNavigator : listNavigator;
+    private bool IsObjectListFocused => objects.IsKeyboardFocusWithin;
+    private bool IsQueryListFocused => queryObjects.IsKeyboardFocusWithin;
 
     public bool HandleShortcut(Key key, ModifierKeys modifiers)
     {
@@ -39,6 +64,7 @@ internal sealed class ExplorerFocusCoordinator(
         {
             CancelPendingWindowCommand();
             listNavigator.CancelVimSearch();
+            queryListNavigator.CancelVimSearch();
             listNavigator.BeginFilterSearch();
             return true;
         }
@@ -46,9 +72,9 @@ internal sealed class ExplorerFocusCoordinator(
         if (vimSearchInput.IsKeyboardFocusWithin && modifiers == ModifierKeys.None && key is (Key.Enter or Key.Escape))
         {
             CancelPendingWindowCommand();
-            if (listNavigator.CompleteSearch(accept: key == Key.Enter))
+            if (ActiveListNavigator.CompleteSearch(accept: key == Key.Enter))
             {
-                objects.Focus();
+                FocusRememberedList();
             }
             return true;
         }
@@ -74,7 +100,7 @@ internal sealed class ExplorerFocusCoordinator(
             && editor.Vim.IsNormal && !editor.Vim.IsSearching;
         bool canLeaveResults = editor?.Vim.IsEnabled == true && editor.Results.HasVimFocus;
         bool canLeaveExplorer = editor?.Vim.IsEnabled == true && IsFocused;
-        bool canNavigateExplorerList = editor?.Vim.IsEnabled == true && objects.IsKeyboardFocusWithin;
+        bool canNavigateExplorerList = editor?.Vim.IsEnabled == true && (IsObjectListFocused || IsQueryListFocused);
         if (!canLeaveEditor && !canLeaveResults && !canLeaveExplorer)
         {
             CancelPendingWindowCommand();
@@ -102,7 +128,7 @@ internal sealed class ExplorerFocusCoordinator(
         {
             if (canNavigateExplorerList)
             {
-                return listNavigator.HandleKey(key, modifiers);
+                return ActiveListNavigator.HandleKey(key, modifiers);
             }
             return canLeaveResults && editor!.Results.HandleVimKey(key, modifiers);
         }
@@ -114,6 +140,18 @@ internal sealed class ExplorerFocusCoordinator(
         if (!sameTab || modifiers is not (ModifierKeys.None or ModifierKeys.Shift or ModifierKeys.Control))
         {
             return false;
+        }
+        if (canNavigateExplorerList && modifiers == ModifierKeys.None && lastFocusedQueryList &&
+            key is (Key.K or Key.Up))
+        {
+            FocusObjects();
+            return true;
+        }
+        if (canNavigateExplorerList && modifiers == ModifierKeys.None && !lastFocusedQueryList &&
+            key is (Key.J or Key.Down))
+        {
+            FocusQueryObjects();
+            return true;
         }
         char windowCommand = VimEditorMode.ReadCommand(key, modifiers == ModifierKeys.Shift);
         if (modifiers == ModifierKeys.Shift && windowCommand is ('<' or '>'))
@@ -169,7 +207,11 @@ internal sealed class ExplorerFocusCoordinator(
             }
             return true;
         }
-        if (canLeaveExplorer && key is (Key.L or Key.Right))
+        if (canLeaveExplorer && IsQueryListFocused && key is (Key.H or Key.Left))
+        {
+            FocusObjects();
+        }
+        else if (canLeaveExplorer && key is (Key.H or Key.Left or Key.L or Key.Right))
         {
             ReturnToPreviousLocation();
         }
@@ -279,9 +321,9 @@ internal sealed class ExplorerFocusCoordinator(
 
     private int TakeVimCount(EditorTab? editor, bool canLeaveResults)
     {
-        if (objects.IsKeyboardFocusWithin)
+        if (IsObjectListFocused || IsQueryListFocused)
         {
-            return listNavigator.TakeVimCount();
+            return ActiveListNavigator.TakeVimCount();
         }
         if (canLeaveResults && editor != null)
         {
@@ -299,11 +341,22 @@ internal sealed class ExplorerFocusCoordinator(
     public void FocusObjects(Action restoreLocation)
     {
         restorePreviousLocation = restoreLocation;
-        if (objects.SelectedIndex < 0 && objects.Items.Count > 0)
+        FocusObjects();
+    }
+
+    private void FocusObjects() => FocusList(objects);
+
+    private void FocusQueryObjects() => FocusList(queryObjects);
+
+    private void FocusRememberedList() => FocusList(lastFocusedQueryList ? queryObjects : objects);
+
+    private static void FocusList(ListBox list)
+    {
+        if (list.SelectedIndex < 0 && list.Items.Count > 0)
         {
-            objects.SelectedIndex = 0;
+            list.SelectedIndex = 0;
         }
-        objects.Focus();
+        list.Focus();
     }
 
     public bool ReturnToPreviousLocation()
@@ -324,7 +377,7 @@ internal sealed class ExplorerFocusCoordinator(
         var previousFocus = Keyboard.FocusedElement;
         if (fromEditor)
         {
-            FocusObjects(() =>
+            FocusExplorerList(() =>
             {
                 if (previousFocus?.Focus() != true)
                 {
@@ -336,7 +389,7 @@ internal sealed class ExplorerFocusCoordinator(
 
         bool wasDiffDetailsFocused = editor.Results.HasDiffDetailsFocus;
         editor.Results.RememberVimCell();
-        FocusObjects(() =>
+        FocusExplorerList(() =>
         {
             if (previousFocus?.Focus() != true)
             {
@@ -350,5 +403,11 @@ internal sealed class ExplorerFocusCoordinator(
                 }
             }
         });
+    }
+
+    private void FocusExplorerList(Action restoreLocation)
+    {
+        restorePreviousLocation = restoreLocation;
+        FocusRememberedList();
     }
 }

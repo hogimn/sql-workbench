@@ -18,6 +18,7 @@ public sealed class SqlServerDialect : ISqlDialect
 
     public SqlStatement SelectStatement(string text, int caret, string selection) => SqlServerQueryText.SelectStatement(text, caret, selection);
     public IReadOnlyList<SqlStatement> SelectScript(string text, string selection) => SqlServerQueryText.SelectScript(text, selection);
+    public IReadOnlyList<SqlObjectReference> FindObjectReferences(string text) => SqlServerQueryText.FindObjectReferences(text);
     public IReadOnlyList<string> FindBindNames(string text) => SqlServerQueryText.BindNames(text);
     public SqlCompletionContext? GetCompletionContext(string text, int caret, string? defaultSchema) =>
         SqlServerCompletion.GetContext(text, caret, defaultSchema);

@@ -250,6 +250,13 @@ internal sealed class ExplorerObjectListNavigator
         return Move(command, key, repeatCount);
     }
 
+    public int TakeVimCount()
+    {
+        int repeat = count;
+        ResetMotion();
+        return Math.Max(1, repeat);
+    }
+
     public void HandleCharacterInput(object? sender, TextCompositionEventArgs e)
     {
         if (copyController.HandleCharacterInput(e))

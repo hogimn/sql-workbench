@@ -13,9 +13,11 @@ internal sealed partial class QueryResultsPane
     private readonly List<CellDifference> diffDifferences = [];
     private readonly ListCollectionView diffDetailsView;
     private bool diffExportInProgress;
+    private double diffDetailsWidth = 368;
 
     public bool HasDiffDetailsFocus => diffDetailsGrid.IsKeyboardFocusWithin ||
         vimSearchInput.IsKeyboardFocusWithin && ReferenceEquals(vimSearchGrid, diffDetailsGrid);
+    public bool HasVisibleDiffDetails => diffDetailsPane.Visibility == Visibility.Visible;
 
     private void UpdateDiffDetailsFromCell(object? sender, EventArgs e) =>
         SelectDiffTarget(grid.CurrentCell.Item as DataRowView);
@@ -36,12 +38,12 @@ internal sealed partial class QueryResultsPane
     {
         if (viewModel.DiffRowOrder is not { } order || Table is not { } table)
         {
-            diffDetailsPane.Visibility = Visibility.Collapsed;
+            SetDiffDetailsVisible(false);
             ClearDiffDetails();
             return;
         }
 
-        diffDetailsPane.Visibility = Visibility.Visible;
+        SetDiffDetailsVisible(true);
         bool compareAbove = viewModel.CompareAbove;
         diffNeighborColumn.Header = compareAbove ? "Row above" : "Row below";
         var row = diffTargetRow;
@@ -85,6 +87,83 @@ internal sealed partial class QueryResultsPane
             1 => "1 changed column",
             _ => $"{diffDifferences.Count:N0} changed columns"
         };
+    }
+
+    private void SetDiffDetailsVisible(bool visible)
+    {
+        if (!visible)
+        {
+            if (diffDetailsPane.Visibility == Visibility.Visible && diffDetailsColumn.ActualWidth > 0)
+            {
+                diffDetailsWidth = diffDetailsColumn.ActualWidth;
+            }
+            diffDetailsPane.Visibility = Visibility.Collapsed;
+            diffDetailsSplitter.Visibility = Visibility.Collapsed;
+            diffDetailsColumn.Width = new GridLength(0);
+            diffSplitterColumn.Width = new GridLength(0);
+            return;
+        }
+
+        if (diffDetailsPane.Visibility != Visibility.Visible)
+        {
+            diffDetailsColumn.Width = new GridLength(diffDetailsWidth);
+            diffSplitterColumn.Width = new GridLength(diffDetailsSplitter.Width);
+            diffDetailsPane.Visibility = Visibility.Visible;
+            diffDetailsSplitter.Visibility = Visibility.Visible;
+        }
+    }
+
+    public void AdjustVimWidth(int characterColumns)
+    {
+        if (characterColumns == 0 || !TryGetDiffSplit(out _, out double minimumWidth, out double maximumWidth))
+        {
+            return;
+        }
+
+        double step = Math.Max(8, grid.FontSize * 0.75);
+        double change = HasDiffDetailsFocus ? characterColumns : -characterColumns;
+        double currentWidth = diffDetailsColumn.ActualWidth > 0
+            ? diffDetailsColumn.ActualWidth : diffDetailsWidth;
+        SetDiffDetailsWidth(Math.Clamp(currentWidth + change * step, minimumWidth, maximumWidth));
+    }
+
+    public void MaximizeVimWidth()
+    {
+        if (TryGetDiffSplit(out _, out double minimumWidth, out double maximumWidth))
+        {
+            SetDiffDetailsWidth(HasDiffDetailsFocus ? maximumWidth : minimumWidth);
+        }
+    }
+
+    public void EqualizeVimWidths()
+    {
+        if (TryGetDiffSplit(out Grid layout, out double minimumWidth, out double maximumWidth))
+        {
+            double targetWidth = (layout.ActualWidth - diffSplitterColumn.ActualWidth) / 2;
+            SetDiffDetailsWidth(Math.Clamp(targetWidth, minimumWidth, maximumWidth));
+        }
+    }
+
+    private bool TryGetDiffSplit(out Grid layout, out double minimumWidth, out double maximumWidth)
+    {
+        layout = null!;
+        minimumWidth = maximumWidth = 0;
+        if (diffDetailsPane.Visibility != Visibility.Visible || grid.Parent is not Grid splitLayout)
+        {
+            return false;
+        }
+
+        layout = splitLayout;
+        minimumWidth = diffDetailsPane.MinWidth + diffDetailsPane.Margin.Left;
+        maximumWidth = Math.Max(minimumWidth,
+            layout.ActualWidth - diffSplitterColumn.ActualWidth - resultGridColumn.MinWidth);
+        return true;
+    }
+
+    private void SetDiffDetailsWidth(double width)
+    {
+        diffDetailsWidth = width;
+        diffDetailsColumn.Width = new GridLength(width);
     }
 
     private void ClearDiffDetails()

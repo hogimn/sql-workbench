@@ -30,6 +30,13 @@ internal sealed partial class QueryResultsPane
 
     public bool HasVimFocus => grid.IsKeyboardFocusWithin || vimSearchInput.IsKeyboardFocusWithin || HasDiffDetailsFocus;
 
+    public int TakeVimCount()
+    {
+        int repeat = VimState.Count;
+        ResetVimMotion();
+        return Math.Max(1, repeat);
+    }
+
     public void FocusVimGrid()
     {
         if (viewModel.HasResult)

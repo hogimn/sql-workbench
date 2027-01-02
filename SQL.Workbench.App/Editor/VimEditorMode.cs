@@ -57,6 +57,13 @@ internal sealed class VimEditorMode
     public bool IsSearching => search.IsActive;
     private bool IsVisual => mode is Mode.Visual or Mode.VisualLine or Mode.VisualBlock;
 
+    public int TakeCount()
+    {
+        int repeat = count;
+        ResetCommand();
+        return Math.Max(1, repeat);
+    }
+
     public static bool IsEscapeShortcut(Key key, ModifierKeys modifiers) =>
         (key == Key.Escape && modifiers == ModifierKeys.None) ||
         (key == Key.OemOpenBrackets && modifiers == ModifierKeys.Control);
@@ -678,6 +685,10 @@ internal sealed class VimEditorMode
         Key.OemOpenBrackets => shift ? '{' : '[',
         Key.OemCloseBrackets => shift ? '}' : ']',
         Key.OemQuotes => shift ? '"' : '\'',
+        Key.OemComma when shift => '<',
+        Key.OemPeriod when shift => '>',
+        Key.Oem5 when shift => '|',
+        Key.OemPlus when !shift => '=',
         Key.OemPlus when shift => '+',
         Key.Add => '+',
         Key.OemQuestion => shift ? '?' : '/',

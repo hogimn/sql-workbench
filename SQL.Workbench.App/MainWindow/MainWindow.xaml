@@ -69,7 +69,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="275" MinWidth="210"/>
                 <ColumnDefinition Width="6"/>
-                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*" MinWidth="500"/>
             </Grid.ColumnDefinitions>
             <Border x:Name="DatabaseExplorer" Background="{DynamicResource WorkbenchSurface}" Padding="12" CornerRadius="8"
                     BorderBrush="{DynamicResource WorkbenchBorder}" BorderThickness="1">

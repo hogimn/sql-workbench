@@ -14,6 +14,7 @@ internal sealed class KeyboardShortcutsViewModel : ViewModelBase
         new("Vim", "Ctrl+W then L / Right", "Return from Database explorer to the previous panel, or move from the result grid to the diff grid."),
         new("Vim", "Ctrl+W then J / Down", "Move from the SQL editor to the last focused result grid."),
         new("Vim", "Ctrl+W then K / Up", "Move from either result grid to the SQL editor."),
+        new("Vim", "Ctrl+W then > / < / | / =", "Resize the Explorer/editor split or the result/compare split. Add a count before or after Ctrl+W to change several character columns at once."),
         new("Vim", "j/k, gg/G, /, n/N", "Navigate and search the Database explorer table and view list."),
         new("Vim", "Ctrl+V, y/yy, yiw/yaw, p/P", "The yank register is shared across the editor, result grid and explorer. Paste in the SQL editor; prefix a yank with \"+ to copy to the clipboard."),
         new("Database explorer", "Enter / Esc", "Leave table and view search and return to the object list."),

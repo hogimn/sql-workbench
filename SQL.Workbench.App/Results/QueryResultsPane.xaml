@@ -54,8 +54,28 @@
         </WrapPanel>
     </DockPanel>
 
-    <DockPanel Grid.Row="2">
-        <Border x:Name="diffDetailsPane" DockPanel.Dock="Right" Width="360" Margin="8,0,0,0"
+    <Grid Grid.Row="2">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="resultGridColumn" Width="*" MinWidth="220"/>
+            <ColumnDefinition x:Name="diffSplitterColumn" Width="0"/>
+            <ColumnDefinition x:Name="diffDetailsColumn" Width="0"/>
+        </Grid.ColumnDefinitions>
+        <DataGrid x:Name="grid" Grid.Column="0" ItemsSource="{Binding VisibleRows}" Sorting="SortResults"
+              CurrentCellChanged="UpdateDiffDetailsFromCell" SelectionChanged="UpdateDiffDetailsFromRow"
+              PreviewTextInput="HandleVimCharacter"
+              AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+              EnableRowVirtualization="True" EnableColumnVirtualization="True"
+              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+              ScrollViewer.CanContentScroll="True"
+              SelectionUnit="CellOrRowHeader" ClipboardCopyMode="ExcludeHeader"/>
+        <GridSplitter x:Name="diffDetailsSplitter" Grid.Column="1" Width="6"
+                      HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                      ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
+                      Background="Transparent" Cursor="SizeWE" Visibility="Collapsed"
+                      AutomationProperties.Name="Resize result and compare grids"/>
+        <Border Grid.Column="1" Width="1" HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                Background="{DynamicResource WorkbenchBorder}" IsHitTestVisible="False"/>
+        <Border x:Name="diffDetailsPane" Grid.Column="2" MinWidth="260" Margin="8,0,0,0"
                 Padding="10" Background="{DynamicResource WorkbenchSurface}"
                 BorderBrush="{DynamicResource WorkbenchBorder}" BorderThickness="1" CornerRadius="5"
                 Visibility="Collapsed">
@@ -107,15 +127,7 @@
                 </DataGrid>
             </DockPanel>
         </Border>
-        <DataGrid x:Name="grid" ItemsSource="{Binding VisibleRows}" Sorting="SortResults"
-              CurrentCellChanged="UpdateDiffDetailsFromCell" SelectionChanged="UpdateDiffDetailsFromRow"
-              PreviewTextInput="HandleVimCharacter"
-              AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
-              EnableRowVirtualization="True" EnableColumnVirtualization="True"
-              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
-              ScrollViewer.CanContentScroll="True"
-              SelectionUnit="CellOrRowHeader" ClipboardCopyMode="ExcludeHeader"/>
-    </DockPanel>
+    </Grid>
     <TextBlock Grid.Row="2" Text="{Binding EmptyResultMessage}"
                Visibility="{Binding HasNoResult, Converter={StaticResource BooleanVisibility}}"
                HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"

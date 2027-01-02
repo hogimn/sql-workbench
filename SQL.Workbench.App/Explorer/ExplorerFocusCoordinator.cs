@@ -22,6 +22,7 @@ internal sealed class ExplorerFocusCoordinator(
         new(objects, objectFilter, vimSearchBar, vimSearchPrompt, vimSearchInput, vimSearchStatus,
             copyToClipboard, registerStore);
     private EditorTab? pendingVimWindowCommand;
+    private int pendingVimWindowCount;
     private Action? restorePreviousLocation;
 
     public bool IsFocused => explorerPane.IsKeyboardFocusWithin;
@@ -36,7 +37,7 @@ internal sealed class ExplorerFocusCoordinator(
 
         if (shortcuts.Matches(ShortcutAction.FindExplorerObject, key, modifiers))
         {
-            pendingVimWindowCommand = null;
+            CancelPendingWindowCommand();
             listNavigator.CancelVimSearch();
             listNavigator.BeginFilterSearch();
             return true;
@@ -44,7 +45,7 @@ internal sealed class ExplorerFocusCoordinator(
 
         if (vimSearchInput.IsKeyboardFocusWithin && modifiers == ModifierKeys.None && key is (Key.Enter or Key.Escape))
         {
-            pendingVimWindowCommand = null;
+            CancelPendingWindowCommand();
             if (listNavigator.CompleteSearch(accept: key == Key.Enter))
             {
                 objects.Focus();
@@ -54,7 +55,7 @@ internal sealed class ExplorerFocusCoordinator(
 
         if (objectFilter.IsKeyboardFocusWithin && modifiers == ModifierKeys.None && key is (Key.Enter or Key.Escape))
         {
-            pendingVimWindowCommand = null;
+            CancelPendingWindowCommand();
             listNavigator.CompleteFilterSearch(accept: key == Key.Enter);
             if (objects.SelectedIndex < 0 && objects.Items.Count > 0)
             {
@@ -76,18 +77,26 @@ internal sealed class ExplorerFocusCoordinator(
         bool canNavigateExplorerList = editor?.Vim.IsEnabled == true && objects.IsKeyboardFocusWithin;
         if (!canLeaveEditor && !canLeaveResults && !canLeaveExplorer)
         {
-            pendingVimWindowCommand = null;
+            CancelPendingWindowCommand();
             return false;
         }
 
         if (key == Key.W && modifiers == ModifierKeys.Control)
         {
             pendingVimWindowCommand = editor;
+            pendingVimWindowCount = 0;
             return true;
         }
         if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift)
         {
             return false;
+        }
+        char pendingCountDigit = VimEditorMode.ReadCommand(key, shift: false);
+        if (pendingVimWindowCommand != null && ReferenceEquals(pendingVimWindowCommand, editor) &&
+            modifiers == ModifierKeys.None && pendingCountDigit is >= '0' and <= '9')
+        {
+            pendingVimWindowCount = Math.Min(1_000_000, pendingVimWindowCount * 10 + pendingCountDigit - '0');
+            return true;
         }
         if (pendingVimWindowCommand == null)
         {
@@ -100,9 +109,65 @@ internal sealed class ExplorerFocusCoordinator(
 
         bool sameTab = ReferenceEquals(pendingVimWindowCommand, editor);
         pendingVimWindowCommand = null;
+        int repeatAfterWindowCommand = pendingVimWindowCount;
+        pendingVimWindowCount = 0;
         if (!sameTab || modifiers is not (ModifierKeys.None or ModifierKeys.Shift or ModifierKeys.Control))
         {
             return false;
+        }
+        char windowCommand = VimEditorMode.ReadCommand(key, modifiers == ModifierKeys.Shift);
+        if (modifiers == ModifierKeys.Shift && windowCommand is ('<' or '>'))
+        {
+            int repeatBeforeWindowCommand = TakeVimCount(editor, canLeaveResults);
+            int repeat = repeatAfterWindowCommand > 0 ? repeatAfterWindowCommand : repeatBeforeWindowCommand;
+            int direction = windowCommand == '>' ? repeat : -repeat;
+            if (canLeaveExplorer)
+            {
+                AdjustExplorerWidth(direction);
+            }
+            else if (canLeaveEditor)
+            {
+                AdjustExplorerWidth(-direction);
+            }
+            else if (canLeaveResults && editor!.Results.HasVisibleDiffDetails)
+            {
+                editor.Results.AdjustVimWidth(direction);
+            }
+            return true;
+        }
+        if (modifiers == ModifierKeys.Shift && windowCommand == '|')
+        {
+            _ = TakeVimCount(editor, canLeaveResults);
+            if (canLeaveExplorer)
+            {
+                MaximizeExplorerWidth();
+            }
+            else if (canLeaveEditor)
+            {
+                MinimizeExplorerWidth();
+            }
+            else if (canLeaveResults && editor!.Results.HasVisibleDiffDetails)
+            {
+                editor.Results.MaximizeVimWidth();
+            }
+            return true;
+        }
+        if (modifiers == ModifierKeys.None && windowCommand == '=')
+        {
+            _ = TakeVimCount(editor, canLeaveResults);
+            if (canLeaveExplorer)
+            {
+                EqualizeExplorerWidths();
+            }
+            else if (canLeaveEditor)
+            {
+                EqualizeExplorerWidths();
+            }
+            else if (canLeaveResults && editor!.Results.HasVisibleDiffDetails)
+            {
+                editor.Results.EqualizeVimWidths();
+            }
+            return true;
         }
         if (canLeaveExplorer && key is (Key.L or Key.Right))
         {
@@ -137,7 +202,99 @@ internal sealed class ExplorerFocusCoordinator(
         return true;
     }
 
-    public void CancelPendingWindowCommand() => pendingVimWindowCommand = null;
+    private void AdjustExplorerWidth(int characterColumns)
+    {
+        if (characterColumns == 0 || !TryGetExplorerSplit(out ColumnDefinition column,
+                out double maximumWidth, out _))
+        {
+            return;
+        }
+
+        double currentWidth = column.ActualWidth > 0 ? column.ActualWidth : column.Width.Value;
+        double step = Math.Max(8, objects.FontSize * 0.75);
+        double nextWidth = Math.Clamp(currentWidth + characterColumns * step, column.MinWidth, maximumWidth);
+        column.Width = new GridLength(nextWidth);
+    }
+
+    private void MaximizeExplorerWidth()
+    {
+        if (TryGetExplorerSplit(out ColumnDefinition column, out double maximumWidth, out _))
+        {
+            column.Width = new GridLength(maximumWidth);
+        }
+    }
+
+    private void MinimizeExplorerWidth()
+    {
+        if (TryGetExplorerSplit(out ColumnDefinition column, out _, out _))
+        {
+            column.Width = new GridLength(column.MinWidth);
+        }
+    }
+
+    private void EqualizeExplorerWidths()
+    {
+        if (TryGetExplorerSplit(out ColumnDefinition column, out _, out double equalWidth))
+        {
+            column.Width = new GridLength(equalWidth);
+        }
+    }
+
+    private bool TryGetExplorerSplit(out ColumnDefinition column, out double maximumWidth, out double equalWidth)
+    {
+        column = null!;
+        maximumWidth = equalWidth = 0;
+        if (explorerPane.Parent is not Grid layout)
+        {
+            return false;
+        }
+
+        int index = Grid.GetColumn(explorerPane);
+        if (index >= layout.ColumnDefinitions.Count)
+        {
+            return false;
+        }
+
+        column = layout.ColumnDefinitions[index];
+        double fixedWidth = 0;
+        double followingMinimumWidth = 0;
+        for (int next = index + 1; next < layout.ColumnDefinitions.Count; next++)
+        {
+            ColumnDefinition following = layout.ColumnDefinitions[next];
+            if (following.Width.IsAbsolute)
+            {
+                fixedWidth += following.Width.Value;
+            }
+            else
+            {
+                followingMinimumWidth += following.MinWidth;
+            }
+        }
+
+        double availableWidth = layout.ActualWidth - fixedWidth;
+        maximumWidth = Math.Max(column.MinWidth, availableWidth - followingMinimumWidth);
+        equalWidth = Math.Clamp(availableWidth / 2, column.MinWidth, maximumWidth);
+        return true;
+    }
+
+    private int TakeVimCount(EditorTab? editor, bool canLeaveResults)
+    {
+        if (objects.IsKeyboardFocusWithin)
+        {
+            return listNavigator.TakeVimCount();
+        }
+        if (canLeaveResults && editor != null)
+        {
+            return editor.Results.TakeVimCount();
+        }
+        return editor?.Sql.IsKeyboardFocusWithin == true ? editor.Vim.TakeCount() : 1;
+    }
+
+    public void CancelPendingWindowCommand()
+    {
+        pendingVimWindowCommand = null;
+        pendingVimWindowCount = 0;
+    }
 
     public void FocusObjects(Action restoreLocation)
     {

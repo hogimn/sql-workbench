@@ -675,10 +675,13 @@ public sealed partial class WorkbenchSmokeTests
         var step = new ExecutionPlanStep(1, null, "INDEX", "RANGE SCAN", "HR", "EMPLOYEES", 4, 2.5m,
             "EMPLOYEE_ID = 1", null, ActualRows: 1, Buffers: 3, IsActual: true);
         var plan = new ExecutionPlan([step], "plan text", IsActual: true);
-        var window = new ExecutionPlanWindow("SQL 1", "local database", plan);
+        var owner = new Window { ShowInTaskbar = false, Opacity = 0 };
         try
         {
-            window.Show();
+            owner.Show();
+            new WpfQueryExecutionUi(owner).ShowExecutionPlan("SQL 1", "local database", plan);
+            var window = Assert.IsType<ExecutionPlanWindow>(Assert.Single(owner.OwnedWindows.Cast<Window>()));
+            Assert.Same(owner, window.Owner);
             Assert.Equal("Actual execution plan", Assert.IsType<TextBlock>(window.FindName("PlanHeading")).Text);
             Assert.Equal("All result rows fetched.", Assert.IsType<TextBlock>(window.FindName("ScopeLabel")).Text);
             Assert.Equal(Visibility.Visible, Assert.IsType<TextBlock>(window.FindName("ScopeLabel")).Visibility);
@@ -686,11 +689,19 @@ public sealed partial class WorkbenchSmokeTests
             Assert.Equal("plan text", Assert.IsType<TextBox>(window.FindName("PlanText")).Text);
             Assert.Equal("SQL 1", window.Title.Split(" · ")[1]);
             Invoke(FindButton(window, "Copy plan text"));
-            Invoke(FindButton(window, "Close"));
+            var escape = new KeyEventArgs(Keyboard.PrimaryDevice,
+                PresentationSource.FromVisual(window) ?? throw new InvalidOperationException(),
+                Environment.TickCount, Key.Escape)
+            {
+                RoutedEvent = Keyboard.PreviewKeyDownEvent
+            };
+            window.RaiseEvent(escape);
+            Assert.True(escape.Handled);
+            Assert.False(window.IsVisible);
         }
         finally
         {
-            window.Close();
+            owner.Close();
         }
 
         var estimated = new ExecutionPlanWindow("SQL 2", "local database", new ExecutionPlan([], "estimated"));

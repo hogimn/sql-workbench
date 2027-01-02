@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Input;
 using SqlWorkbench.DatabaseProviders.QueryExecution.Plans;
 using SqlWorkbench.Plans;
 
@@ -18,4 +19,19 @@ public partial class ExecutionPlanWindow : Wpf.Ui.Controls.FluentWindow
 
     private void StepSelectionChanged(object sender, RoutedPropertyChangedEventArgs<object> e) =>
         viewModel.SelectedStep = e.NewValue as ExecutionPlanStep;
+
+    internal void FocusPlanTree()
+    {
+        Activate();
+        Steps.Focus();
+    }
+
+    private void CloseOnEscape(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && e.KeyboardDevice.Modifiers == ModifierKeys.None)
+        {
+            e.Handled = true;
+            viewModel.CloseCommand.Execute(null);
+        }
+    }
 }

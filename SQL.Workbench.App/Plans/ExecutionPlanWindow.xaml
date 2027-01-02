@@ -8,6 +8,7 @@
         mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=vm:ExecutionPlanViewModel, IsDesignTimeCreatable=False}"
         ExtendsContentIntoTitleBar="True"
         Title="{Binding WindowTitle}" Width="960" Height="570" MinWidth="560" MinHeight="340"
+        PreviewKeyDown="CloseOnEscape"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{DynamicResource WorkbenchCanvas}" Foreground="{DynamicResource WorkbenchText}">
     <DockPanel Background="{DynamicResource WorkbenchCanvas}">
         <ui:TitleBar DockPanel.Dock="Top" Title="{Binding Title, RelativeSource={RelativeSource AncestorType=ui:FluentWindow}}"

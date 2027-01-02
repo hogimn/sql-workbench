@@ -13,6 +13,10 @@ internal sealed class WpfQueryExecutionUi(Window owner) : IQueryExecutionUi
             : null;
     }
 
-    public void ShowExecutionPlan(string tabName, string target, ExecutionPlan plan) =>
-        new ExecutionPlanWindow(tabName, target, plan) { Owner = owner }.Show();
+    public void ShowExecutionPlan(string tabName, string target, ExecutionPlan plan)
+    {
+        var window = new ExecutionPlanWindow(tabName, target, plan) { Owner = owner };
+        window.Show();
+        window.FocusPlanTree();
+    }
 }

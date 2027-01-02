@@ -190,7 +190,15 @@ internal sealed class EditorKeyboardCoordinator(
     }
 
     private void QueueFocusEditorIfSelected(EditorTab editor) =>
-        _ = editor.Sql.Dispatcher.InvokeAsync(() => FocusEditorIfSelected(editor),
+        _ = editor.Sql.Dispatcher.InvokeAsync(() =>
+        {
+            bool planWindowIsVisible = Window.GetWindow(editor.Sql)?.OwnedWindows
+                .OfType<ExecutionPlanWindow>().Any(window => window.IsVisible) == true;
+            if (!planWindowIsVisible)
+            {
+                FocusEditorIfSelected(editor);
+            }
+        },
             System.Windows.Threading.DispatcherPriority.Input);
 
     private bool IsRunShortcut(Key key, ModifierKeys modifiers) =>

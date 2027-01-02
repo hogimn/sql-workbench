@@ -117,10 +117,10 @@
                             <ui:Button x:Name="DetailsButton" Content="Details…" Command="{Binding Explorer.OpenDetailsCommand}"/>
                         </StackPanel>
                         <DataGrid x:Name="Columns" ItemsSource="{Binding Explorer.Columns}" Height="150" IsReadOnly="True" CanUserAddRows="False"
-                                  HeadersVisibility="Column" AutoGenerateColumns="False">
+                                  HeadersVisibility="Column" AutoGenerateColumns="False" SelectionUnit="Cell">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="Column" Binding="{Binding Name}" Width="*"/>
-                                <DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="*"/>
+                                <DataGridTextColumn Header="Column" Binding="{Binding Name}" SortMemberPath="Name" Width="*"/>
+                                <DataGridTextColumn Header="Type" Binding="{Binding Type}" SortMemberPath="Type" Width="*"/>
                             </DataGrid.Columns>
                         </DataGrid>
                     </StackPanel>

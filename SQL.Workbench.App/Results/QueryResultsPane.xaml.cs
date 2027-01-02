@@ -37,8 +37,8 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
         grid.GotKeyboardFocus += (_, _) => lastFocusedDiffDetails = false;
         diffDetailsGrid.GotKeyboardFocus += (_, _) => lastFocusedDiffDetails = true;
         VimRegisterStore sharedRegister = registerStore ?? new VimRegisterStore();
-        resultCopy = CreateCopyState(grid, copyToClipboard, sharedRegister);
-        diffCopy = CreateCopyState(diffDetailsGrid, copyToClipboard, sharedRegister);
+        resultNavigator = CreateVimNavigator(grid, copyToClipboard, sharedRegister);
+        diffNavigator = CreateVimNavigator(diffDetailsGrid, copyToClipboard, sharedRegister);
         DataContext = viewModel;
         diffDetailsView.Filter = MatchesDiffFilter;
         diffDetailsGrid.ItemsSource = diffDetailsView;
@@ -195,8 +195,8 @@ internal sealed partial class QueryResultsPane : Grid, IQueryResultDisplay
     {
         diffTargetRow = null;
         CloseVimSearch();
-        resultVim.ClearResult();
-        diffVim.ClearResult();
+        resultNavigator.Clear();
+        diffNavigator.Clear();
         grid.Columns.Clear();
         diffCellStyles.Clear();
         ResetResultColumnWidths();

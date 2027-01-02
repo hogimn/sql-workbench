@@ -179,9 +179,7 @@ internal sealed partial class QueryResultsPane
 
     private void ResetDiffVimPosition()
     {
-        diffVim.LastCell = default;
-        diffVim.Jumps.Clear();
-        diffVim.JumpIndex = -1;
+        diffNavigator.ResetPosition();
     }
 
     private bool MatchesDiffFilter(object item)

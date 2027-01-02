@@ -87,7 +87,7 @@ internal sealed partial class QueryResultsPane
 
     private void SortCurrentGridColumn(DataGrid target)
     {
-        var column = target.CurrentCell.Column ?? VimColumns(target).FirstOrDefault();
+        var column = target.CurrentCell.Column ?? VimDataGridNavigator.VisibleColumns(target).FirstOrDefault();
         if (column == null)
         {
             return;

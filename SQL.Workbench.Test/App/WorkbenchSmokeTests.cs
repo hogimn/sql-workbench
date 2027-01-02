@@ -1,6 +1,7 @@
 using SqlWorkbench.Appearance;
 using SqlWorkbench.Connections;
 using SqlWorkbench.DatabaseProviders;
+using SqlWorkbench.DatabaseProviders.Contracts;
 using SqlWorkbench.Editor;
 using SqlWorkbench.Explorer;
 using SqlWorkbench.Help;
@@ -182,6 +183,11 @@ public sealed partial class WorkbenchSmokeTests(ITestOutputHelper output)
         var queryObjects = new ListBox { SelectionMode = SelectionMode.Single };
         queryObjects.Items.Add("EMPLOYEES");
         queryObjects.Items.Add("DEPARTMENTS");
+        var columnGrid = new DataGrid { AutoGenerateColumns = false, IsReadOnly = true, SelectionUnit = DataGridSelectionUnit.Cell };
+        columnGrid.Columns.Add(new DataGridTextColumn { Header = "Column" });
+        columnGrid.Columns.Add(new DataGridTextColumn { Header = "Type" });
+        columnGrid.Items.Add("EMPLOYEE_ID");
+        columnGrid.Items.Add("NAME");
         var objectFilter = new TextBox();
         var vimSearchBar = new StackPanel { Visibility = Visibility.Collapsed };
         var vimSearchPrompt = new Label { Content = "/" };
@@ -197,6 +203,8 @@ public sealed partial class WorkbenchSmokeTests(ITestOutputHelper output)
         explorerLayout.Children.Add(vimSearchBar);
         DockPanel.SetDock(queryObjects, Dock.Bottom);
         explorerLayout.Children.Add(queryObjects);
+        DockPanel.SetDock(columnGrid, Dock.Bottom);
+        explorerLayout.Children.Add(columnGrid);
         explorerLayout.Children.Add(objects);
         var explorerPane = new System.Windows.Controls.Border { Child = explorerLayout };
         var editor = new EditorTab("select 1", "SQL", 15, new TabConnectionState(null, null));
@@ -211,7 +219,7 @@ public sealed partial class WorkbenchSmokeTests(ITestOutputHelper output)
         layout.Children.Add(tabs);
         var window = new Window { Content = layout, Width = 1000, Height = 600, ShowInTaskbar = false, Opacity = 0 };
         var shortcuts = new WorkbenchShortcuts();
-        var coordinator = new ExplorerFocusCoordinator(explorerPane, objects, queryObjects, objectFilter,
+        var coordinator = new ExplorerFocusCoordinator(explorerPane, objects, queryObjects, columnGrid, objectFilter,
             vimSearchBar, vimSearchPrompt, vimSearchInput, vimSearchStatus, shortcuts);
         bool WindowCommand(Key key, ModifierKeys modifiers = ModifierKeys.None) =>
             coordinator.HandleWindowCommand(editor, editor.Sql.IsKeyboardFocusWithin, key, modifiers);
@@ -270,6 +278,25 @@ public sealed partial class WorkbenchSmokeTests(ITestOutputHelper output)
             Assert.True(objects.IsKeyboardFocusWithin);
             Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
             Assert.True(WindowCommand(Key.J));
+            Assert.True(queryObjects.IsKeyboardFocusWithin);
+            Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
+            Assert.True(WindowCommand(Key.J));
+            Assert.True(columnGrid.IsKeyboardFocusWithin);
+            Assert.Same(columnGrid.Items[0], columnGrid.CurrentCell.Item);
+            Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
+            Assert.True(WindowCommand(Key.K));
+            Assert.True(queryObjects.IsKeyboardFocusWithin);
+            Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
+            Assert.True(WindowCommand(Key.J));
+            Assert.True(columnGrid.IsKeyboardFocusWithin);
+            Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
+            Assert.True(WindowCommand(Key.Right));
+            Assert.True(editor.Sql.IsKeyboardFocusWithin);
+            Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
+            Assert.True(WindowCommand(Key.Left));
+            Assert.True(columnGrid.IsKeyboardFocusWithin);
+            Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
+            Assert.True(WindowCommand(Key.K));
             Assert.True(queryObjects.IsKeyboardFocusWithin);
             Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
             Assert.True(WindowCommand(Key.Right));
@@ -443,10 +470,16 @@ public sealed partial class WorkbenchSmokeTests(ITestOutputHelper output)
             Assert.True(WindowCommand(Key.J));
             Assert.True(queryObjects.IsKeyboardFocusWithin);
             Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
+            Assert.True(WindowCommand(Key.J));
+            Assert.True(columnGrid.IsKeyboardFocusWithin);
+            Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
             Assert.True(WindowCommand(Key.Right));
             Assert.True(resultGrid.IsKeyboardFocusWithin);
             Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
             Assert.True(WindowCommand(Key.Left));
+            Assert.True(columnGrid.IsKeyboardFocusWithin);
+            Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
+            Assert.True(WindowCommand(Key.K));
             Assert.True(queryObjects.IsKeyboardFocusWithin);
             Assert.True(WindowCommand(Key.W, ModifierKeys.Control));
             Assert.True(WindowCommand(Key.Right));
@@ -499,7 +532,7 @@ public sealed partial class WorkbenchSmokeTests(ITestOutputHelper output)
             ShowInTaskbar = false,
             Opacity = 0
         };
-        var coordinator = new ExplorerFocusCoordinator(explorerPane, objects, queryObjects, objectFilter,
+        var coordinator = new ExplorerFocusCoordinator(explorerPane, objects, queryObjects, new DataGrid(), objectFilter,
             vimSearchBar, vimSearchPrompt, vimSearchInput, vimSearchStatus, new WorkbenchShortcuts());
 
         bool KeyDown(Key key, ModifierKeys modifiers = ModifierKeys.None) =>
@@ -671,7 +704,7 @@ public sealed partial class WorkbenchSmokeTests(ITestOutputHelper output)
         editor.Vim.SetEnabled(true);
         var window = new Window { Content = explorerPane, Width = 400, Height = 300, ShowInTaskbar = false, Opacity = 0 };
         string? clipboard = null;
-        var coordinator = new ExplorerFocusCoordinator(explorerPane, objects, queryObjects, objectFilter,
+        var coordinator = new ExplorerFocusCoordinator(explorerPane, objects, queryObjects, new DataGrid(), objectFilter,
             vimSearchBar, vimSearchPrompt, vimSearchInput, vimSearchStatus, new WorkbenchShortcuts(),
             text => { clipboard = text; return true; }, registerStore);
 
@@ -743,6 +776,113 @@ public sealed partial class WorkbenchSmokeTests(ITestOutputHelper output)
             Assert.True(KeyDown(Key.C, ModifierKeys.Control));
             Assert.Single(objects.SelectedItems);
             Assert.Equal("GAMMA DELTA", clipboard);
+        }
+        finally
+        {
+            window.Close();
+            editor.ExecutionState.Dispose();
+        }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ExplorerColumnGridUsesSharedVimGridCommands() => RunOnUiAsync(() =>
+    {
+        var objects = new ListBox { SelectionMode = SelectionMode.Single };
+        objects.Items.Add("EMPLOYEES");
+        var queryObjects = new ListBox { SelectionMode = SelectionMode.Single };
+        queryObjects.Items.Add("HR.EMPLOYEES");
+        var columns = new DataGrid
+        {
+            AutoGenerateColumns = false,
+            IsReadOnly = true,
+            SelectionUnit = DataGridSelectionUnit.Cell
+        };
+        columns.Columns.Add(new DataGridTextColumn { Header = "Column", SortMemberPath = nameof(ColumnInfo.Name) });
+        columns.Columns.Add(new DataGridTextColumn { Header = "Type", SortMemberPath = nameof(ColumnInfo.Type) });
+        columns.Items.Add(new ColumnInfo("EMPLOYEE_ID", "NUMBER", "N", null, 8, 0, null));
+        columns.Items.Add(new ColumnInfo("EMPLOYEE_NAME", "VARCHAR2", "Y", 100, null, null, null));
+
+        var objectFilter = new TextBox();
+        var vimSearchBar = new StackPanel { Visibility = Visibility.Collapsed };
+        var vimSearchPrompt = new Label { Content = "/" };
+        var vimSearchInput = new TextBox();
+        var vimSearchStatus = new TextBlock();
+        vimSearchBar.Children.Add(vimSearchPrompt);
+        vimSearchBar.Children.Add(vimSearchInput);
+        vimSearchBar.Children.Add(vimSearchStatus);
+        var explorerLayout = new DockPanel();
+        DockPanel.SetDock(objectFilter, Dock.Top);
+        explorerLayout.Children.Add(objectFilter);
+        DockPanel.SetDock(vimSearchBar, Dock.Bottom);
+        explorerLayout.Children.Add(vimSearchBar);
+        DockPanel.SetDock(queryObjects, Dock.Bottom);
+        explorerLayout.Children.Add(queryObjects);
+        DockPanel.SetDock(columns, Dock.Bottom);
+        explorerLayout.Children.Add(columns);
+        explorerLayout.Children.Add(objects);
+        var explorerPane = new System.Windows.Controls.Border { Child = explorerLayout };
+        string? clipboard = null;
+        var registerStore = new VimRegisterStore();
+        var editor = new EditorTab("select 1", "SQL", 15, new TabConnectionState(null, null), registerStore);
+        editor.Vim.SetEnabled(true);
+        var window = new Window { Content = explorerPane, Width = 500, Height = 400, ShowInTaskbar = false, Opacity = 0 };
+        var coordinator = new ExplorerFocusCoordinator(explorerPane, objects, queryObjects, columns, objectFilter,
+            vimSearchBar, vimSearchPrompt, vimSearchInput, vimSearchStatus, new WorkbenchShortcuts(),
+            text => { clipboard = text; return true; }, registerStore);
+
+        bool KeyDown(Key key, ModifierKeys modifiers = ModifierKeys.None) =>
+            coordinator.HandleWindowCommand(editor, editorFocused: false, key, modifiers);
+
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            coordinator.FocusObjects(() => { });
+            Assert.True(KeyDown(Key.W, ModifierKeys.Control));
+            Assert.True(KeyDown(Key.J));
+            Assert.True(KeyDown(Key.W, ModifierKeys.Control));
+            Assert.True(KeyDown(Key.J));
+            Assert.True(columns.IsKeyboardFocusWithin);
+
+            Assert.True(KeyDown(Key.J));
+            Assert.Same(columns.Items[1], columns.CurrentCell.Item);
+            Assert.True(KeyDown(Key.L));
+            Assert.Same(columns.Columns[1], columns.CurrentCell.Column);
+            Assert.True(KeyDown(Key.K));
+            Assert.Same(columns.Items[0], columns.CurrentCell.Item);
+            Assert.True(KeyDown(Key.G));
+            Assert.True(KeyDown(Key.G));
+            Assert.Same(columns.Items[0], columns.CurrentCell.Item);
+
+            Assert.True(KeyDown(Key.OemQuestion));
+            Assert.True(vimSearchInput.IsKeyboardFocusWithin);
+            vimSearchInput.Text = "EMPLOYEE_NAME";
+            Assert.True(coordinator.HandleShortcut(Key.Enter, ModifierKeys.None));
+            Assert.Same(columns.Items[1], columns.CurrentCell.Item);
+            Assert.Same(columns.Columns[0], columns.CurrentCell.Column);
+
+            Assert.True(KeyDown(Key.Y));
+            Assert.True(KeyDown(Key.I));
+            Assert.True(KeyDown(Key.W));
+            Assert.Equal("EMPLOYEE_NAME", coordinator.RegisterText);
+            Assert.True(KeyDown(Key.Y));
+            Assert.True(KeyDown(Key.Y));
+            Assert.Equal("EMPLOYEE_NAME\tVARCHAR2", coordinator.RegisterText);
+            Assert.True(editor.Vim.HandleKey(Key.P, ModifierKeys.None));
+            Assert.Contains("EMPLOYEE_NAME\tVARCHAR2", editor.Sql.Text);
+            Assert.True(KeyDown(Key.OemQuotes, ModifierKeys.Shift));
+            Assert.True(KeyDown(Key.OemPlus, ModifierKeys.Shift));
+            Assert.True(KeyDown(Key.Y));
+            Assert.True(KeyDown(Key.Y));
+            Assert.Equal("EMPLOYEE_NAME\tVARCHAR2", clipboard);
+
+            Assert.True(KeyDown(Key.V, ModifierKeys.Control));
+            Assert.True(KeyDown(Key.K));
+            Assert.True(KeyDown(Key.L));
+            Assert.True(KeyDown(Key.Y));
+            Assert.Equal("EMPLOYEE_ID\tNUMBER" + Environment.NewLine + "EMPLOYEE_NAME\tVARCHAR2",
+                coordinator.RegisterText);
         }
         finally
         {

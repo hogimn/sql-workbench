@@ -793,6 +793,14 @@ public sealed partial class WorkbenchSmokeTests(ITestOutputHelper output)
             Assert.True(KeyDown(Key.C, ModifierKeys.Control));
             Assert.Single(grid.SelectedCells);
             Assert.Equal($"ALPHA BETA\t1{Environment.NewLine}GAMMA DELTA\t2", clipboard);
+
+            editor.Text = "SELECT 1";
+            editor.CaretOffset = editor.Text.Length;
+            Assert.True(vim.HandleKey(Key.P, ModifierKeys.None));
+            string[] pastedLines = editor.Text.Split([Environment.NewLine], StringSplitOptions.None);
+            Assert.Equal(2, pastedLines.Length);
+            Assert.Equal("SELECT 1ALPHA BETA\t1", pastedLines[0]);
+            Assert.Equal("        GAMMA DELTA\t2", pastedLines[1]);
         }
         finally
         {

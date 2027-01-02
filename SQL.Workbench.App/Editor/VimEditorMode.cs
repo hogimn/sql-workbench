@@ -489,8 +489,9 @@ internal sealed class VimEditorMode
         if (pad && column < target)
         {
             int padding = target - column;
-            Document.Insert(line.EndOffset, new string(' ', padding));
-            return line.EndOffset + padding;
+            int insertionOffset = line.EndOffset;
+            Document.Insert(insertionOffset, new string(' ', padding));
+            return insertionOffset + padding;
         }
         return offset;
     }
